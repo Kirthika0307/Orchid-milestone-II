@@ -85,6 +85,7 @@ def client(database_url: str, tmp_path_factory: pytest.TempPathFactory) -> Itera
         storage_dir=tmp / "raw",
         source_ids=["ct18_rdna"],
         offline=True,
+        reprocess=False,
         today=date(2026, 12, 20),
     ).as_dict()
     assert summary["records"] == 4, summary
