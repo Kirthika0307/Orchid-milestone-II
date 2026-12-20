@@ -3,7 +3,7 @@
 COMPOSE ?= docker compose
 PYTHON ?= python
 
-.PHONY: help install up down logs migrate test test-unit test-integration lint format typecheck ingest evals
+.PHONY: help install up down logs migrate test test-unit test-integration lint format typecheck ingest evals ui
 
 help:
 	@echo "install           Install the project and dev tools into the current Python"
@@ -15,9 +15,10 @@ help:
 	@echo "typecheck         Run mypy"
 	@echo "ingest            Run the ingestion pipeline (placeholder until Phase 1)"
 	@echo "evals             Run the eval harness offline"
+	@echo "ui                Run the Streamlit prototype against the local API"
 
 install:
-	$(PYTHON) -m pip install -e ".[api,ingestion,dev]"
+	$(PYTHON) -m pip install -e ".[api,ingestion,ui,dev]"
 
 up:
 	$(COMPOSE) up -d --build
@@ -55,3 +56,6 @@ ingest:
 
 evals:
 	$(PYTHON) evals/run_evals.py all --offline
+
+ui:
+	$(PYTHON) -m streamlit run app/ui/streamlit_app.py

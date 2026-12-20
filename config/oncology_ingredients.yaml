@@ -24,7 +24,7 @@
 ingredients:
   - inn: trastuzumab
     synonyms: ["trastuzumab (rdna origin)"]
-    brands: []
+    brands: ["Herceptin"]
     category: monoclonal_antibody
     oncology_role: treatment
     cancer_types: [breast, gastric]
@@ -34,7 +34,7 @@ ingredients:
 
   - inn: trastuzumab emtansine
     synonyms: ["t-dm1"]
-    brands: []
+    brands: ["Kadcyla"]
     category: targeted_therapy
     oncology_role: treatment
     cancer_types: [breast]
@@ -44,7 +44,7 @@ ingredients:
 
   - inn: pembrolizumab
     synonyms: []
-    brands: []
+    brands: ["Keytruda"]
     category: immunotherapy
     oncology_role: treatment
     cancer_types: []
@@ -54,7 +54,7 @@ ingredients:
 
   - inn: ipilimumab
     synonyms: []
-    brands: []
+    brands: ["Yervoy"]
     category: immunotherapy
     oncology_role: treatment
     cancer_types: []
@@ -64,7 +64,7 @@ ingredients:
 
   - inn: rituximab
     synonyms: []
-    brands: []
+    brands: ["MabThera", "Rituxan"]
     category: monoclonal_antibody
     oncology_role: treatment
     cancer_types: [lymphoma, leukaemia]
@@ -75,7 +75,7 @@ ingredients:
 
   - inn: bortezomib
     synonyms: []
-    brands: []
+    brands: ["Velcade"]
     category: targeted_therapy
     oncology_role: treatment
     cancer_types: [multiple_myeloma]
@@ -85,7 +85,7 @@ ingredients:
 
   - inn: human papillomavirus vaccine
     synonyms: ["hpv vaccine"]
-    brands: []
+    brands: ["Gardasil", "Cervarix"]
     category: vaccine
     oncology_role: prevention
     cancer_types: [cervical]

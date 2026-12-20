@@ -13,7 +13,7 @@ COPY ingestion ./ingestion
 COPY migrations ./migrations
 COPY config ./config
 
-RUN pip install ".[api,ingestion]"
+RUN pip install ".[api,ingestion,ui]"
 
 RUN useradd --create-home --uid 1000 appuser && mkdir -p /srv/data && chown appuser /srv/data
 USER appuser

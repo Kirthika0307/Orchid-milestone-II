@@ -61,5 +61,9 @@ def test_unhandled_errors_hide_details(client: TestClient) -> None:
     with TestClient(client.app, raise_server_exceptions=False) as safe_client:
         response = safe_client.get("/api/_boom")
     assert response.status_code == 500
-    assert response.json() == {"error": "internal_error"}
+    body = response.json()
+    assert body["error"] == "internal_error"
+    # The disclaimer is on error responses too (EC-P3C-12).
+    assert body["disclaimer"].startswith("For information only")
+    assert response.headers["X-Disclaimer"] == body["disclaimer"]
     assert "secret" not in response.text

@@ -2,7 +2,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet("help", "install", "up", "down", "logs", "migrate", "test", "test-unit",
-                 "test-integration", "lint", "format", "typecheck", "ingest", "evals")]
+                 "test-integration", "lint", "format", "typecheck", "ingest", "evals", "ui")]
     [string]$Task = "help"
 )
 
@@ -16,7 +16,7 @@ function Invoke-Step([string]$Exe, [string[]]$Arguments) {
 
 switch ($Task) {
     "help"             { Get-Content (Join-Path $PSScriptRoot "..\Makefile") | Select-String '@echo' | ForEach-Object { ($_ -replace '.*@echo "', '') -replace '"$', '' } }
-    "install"          { Invoke-Step python @("-m", "pip", "install", "-e", ".[api,ingestion,dev]") }
+    "install"          { Invoke-Step python @("-m", "pip", "install", "-e", ".[api,ingestion,ui,dev]") }
     "up"               { Invoke-Step docker @("compose", "up", "-d", "--build") }
     "down"             { Invoke-Step docker @("compose", "down") }
     "logs"             { Invoke-Step docker @("compose", "logs", "-f") }
@@ -29,4 +29,5 @@ switch ($Task) {
     "typecheck"        { Invoke-Step python @("-m", "mypy") }
     "ingest"           { Invoke-Step docker @("compose", "run", "--rm", "worker", "python", "-m", "ingestion.pipeline") }
     "evals"            { Invoke-Step python @("evals/run_evals.py", "all", "--offline") }
+    "ui"               { Invoke-Step python @("-m", "streamlit", "run", "app/ui/streamlit_app.py") }
 }

@@ -45,6 +45,17 @@ services:
       postgres:
         condition: service_healthy
 
+  ui:
+    # Streamlit prototype (P2.10), until the Next.js UI in Phase 5.
+    build: .
+    environment:
+      API_BASE_URL: http://api:8000
+    command: ["streamlit", "run", "app/ui/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    depends_on:
+      - api
+
   web:
     # Placeholder page until the Next.js app (Phase 5).
     image: nginx:1.27-alpine

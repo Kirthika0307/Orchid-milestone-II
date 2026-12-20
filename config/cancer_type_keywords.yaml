@@ -95,3 +95,47 @@ cancer_types:
       - '\bsarcomas?\b'
       - '\bglioma\b|\bglioblastoma\b'
     case_sensitive_patterns: ['\bBTC\b']
+
+# Search-filter synonyms (task P2.1, EC-P2-07). A filter value given by a user is
+# lower-cased and looked up here, then checked against the cancer_types above.
+# A value that matches neither is rejected with the list of valid values.
+filter_synonyms:
+  breast cancer: breast
+  lung cancer: lung
+  nsclc: lung
+  sclc: lung
+  cervix: cervical
+  cervical cancer: cervical
+  colon: colorectal
+  rectal: colorectal
+  bowel: colorectal
+  crc: colorectal
+  stomach: gastric
+  oesophageal: gastric
+  esophageal: gastric
+  head and neck: head_and_neck
+  head-and-neck: head_and_neck
+  prostate cancer: prostate
+  ovary: ovarian
+  urothelial: bladder
+  kidney: renal
+  renal cell: renal
+  hepatocellular: liver
+  hcc: liver
+  melanoma: melanoma_skin
+  skin: melanoma_skin
+  skin cancer: melanoma_skin
+  blood cancer: haematological
+  hematological: haematological
+  haematology: haematological
+  myeloma: multiple_myeloma
+  multiple myeloma: multiple_myeloma
+  lymphomas: lymphoma
+  leukemia: leukaemia
+  leukaemias: leukaemia
+  leukemias: leukaemia
+  pediatric: paediatric
+  childhood: paediatric
+  solid tumour: other_solid
+  solid tumor: other_solid
+  sarcoma: other_solid
