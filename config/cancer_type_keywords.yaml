@@ -1,0 +1,44 @@
+# Cancer-type keyword rules (architecture.md §5.4; filled in by task P1.18).
+#
+# general:      regexes that mark an indication as cancer-related.
+# exclusions:   regexes that must NOT count as cancer even though they contain a
+#               cancer-like word (EC-P1D-03). Exclusions are checked first.
+# cancer_types: the controlled list of cancer types. Each has regexes over the
+#               indication text. Patterns are case-insensitive unless the type sets
+#               case_sensitive: true (short forms such as ALL and MM, EC-P1D-06).
+#
+# TODO(P1.18): extend the patterns and test them against the tagging gold set.
+
+general:
+  - '\bcancers?\b'
+  - '\bcarcinomas?\b'
+  - '\b(lymphoma|leuka?emia|myeloma|melanoma|sarcoma)s?\b'
+  - '\btumou?rs?\b'
+  - '\bneoplasm'
+  - '\bmetasta'
+  - '\bmalignan'
+
+exclusions:
+  - '\btumou?r necrosis factor\b'
+  - '\bbenign\b'
+  - '\bnot (indicated|approved) for\b'
+
+cancer_types:
+  breast:            { patterns: ['\bbreast\b'] }
+  lung:              { patterns: ['\blung\b', '\bNSCLC\b', '\bSCLC\b'] }
+  cervical:          { patterns: ['\bcervi(x|cal)\b'] }
+  colorectal:        { patterns: ['\bcolorectal\b', '\bcolon\b', '\brectal\b', '\bmCRC\b'] }
+  gastric:           { patterns: ['\bgastric\b', '\bstomach\b', '\bgastro-?oesophageal\b', '\bGEJ\b'] }
+  head_and_neck:     { patterns: ['\bhead and neck\b', '\bHNSCC\b'] }
+  prostate:          { patterns: ['\bprostat(e|ic) (cancer|carcinoma)\b'] }
+  ovarian:           { patterns: ['\bovar(y|ian)\b'] }
+  bladder:           { patterns: ['\bbladder\b', '\burothelial\b'] }
+  renal:             { patterns: ['\brenal cell\b', '\bRCC\b'] }
+  liver:             { patterns: ['\bhepatocellular\b', '\bHCC\b'] }
+  melanoma_skin:     { patterns: ['\bmelanoma\b'] }
+  haematological:    { patterns: ['\bhaematolog', '\bhematolog', '\bblood cancer\b'] }
+  multiple_myeloma:  { patterns: ['\bmultiple myeloma\b'], case_sensitive_patterns: ['\bMM\b'] }
+  lymphoma:          { patterns: ['\blymphoma\b'] }
+  leukaemia:         { patterns: ['\bleuka?emia\b'], case_sensitive_patterns: ['\b(AML|CLL|CML)\b', '\bALL\b'] }
+  paediatric:        { patterns: ['\bpa?ediatric\b', '\bchildren\b'] }
+  other_solid:       { patterns: ['\bsolid tumou?rs?\b'] }

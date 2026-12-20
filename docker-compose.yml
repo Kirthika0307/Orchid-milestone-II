@@ -1,0 +1,57 @@
+# Local development stack (task P0.4). Start with:  docker compose up -d --build
+# Settings come from .env (copy .env.example). Ports can be changed there (EC-P0-08).
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-dev}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cdsco}:${POSTGRES_PASSWORD:-cdsco}@postgres:5432/${POSTGRES_DB:-cdsco}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  LLM_ANSWER_MODEL: ${LLM_ANSWER_MODEL:-claude-sonnet-5-5}
+  LLM_FAST_MODEL: ${LLM_FAST_MODEL:-claude-haiku-5-5}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cdsco}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cdsco}
+      POSTGRES_DB: ${POSTGRES_DB:-cdsco}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment: *app-env
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build: .
+    environment: *app-env
+    # Placeholder until the pipeline (Phase 1) and its schedule (Phase 6) exist.
+    command: ["sh", "-c", "echo 'Worker placeholder: the ingestion pipeline arrives in Phase 1.' && sleep infinity"]
+    volumes:
+      - ./data:/srv/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    # Placeholder page until the Next.js app (Phase 5).
+    image: nginx:1.27-alpine
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    volumes:
+      - ./web/public:/usr/share/nginx/html:ro
+
+volumes:
+  pgdata:

@@ -1,0 +1,105 @@
+# Oncology active-ingredient dictionary (architecture.md §5.4; curated in task P1.17).
+#
+# Fields for each entry:
+#   inn            Canonical International Nonproprietary Name, lower case.
+#   synonyms       Other spellings and suffix forms that map to this INN.
+#   brands         Brand names that map to this INN (used for search, EC-P2-16).
+#   category       chemotherapy_injectable | monoclonal_antibody | immunotherapy |
+#                  targeted_therapy | vaccine | other
+#   oncology_role  treatment | prevention | supportive
+#   cancer_types   Typical cancer types (see cancer_type_keywords.yaml). These are hints
+#                  only: a record's own indication text always wins (EC-P1D-02, EC-P1D-19).
+#   originator_firm  Firm that holds the originator product, or null if not confirmed.
+#   requires_indication_match
+#                  true when the INN alone is not enough to tag a record as oncology,
+#                  for example BCG, which is also a tuberculosis vaccine (EC-P1D-11).
+#   reviewed       Set to true once a pharmacist or oncology reviewer has checked the entry.
+#
+# Separate INNs that look alike must have separate entries and must never be merged
+# by fuzzy matching (EC-P1C-18), for example trastuzumab and trastuzumab emtansine.
+#
+# The entries below are starting examples only. TODO(P1.17): grow to about 150 INNs
+# and have every entry reviewed.
+
+ingredients:
+  - inn: trastuzumab
+    synonyms: ["trastuzumab (rdna origin)"]
+    brands: []
+    category: monoclonal_antibody
+    oncology_role: treatment
+    cancer_types: [breast, gastric]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: trastuzumab emtansine
+    synonyms: ["t-dm1"]
+    brands: []
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [breast]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: pembrolizumab
+    synonyms: []
+    brands: []
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: ipilimumab
+    synonyms: []
+    brands: []
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: rituximab
+    synonyms: []
+    brands: []
+    category: monoclonal_antibody
+    oncology_role: treatment
+    cancer_types: [lymphoma, leukaemia]
+    originator_firm: null
+    # Also approved for non-cancer uses, so the indication decides (EC-P1D-01).
+    requires_indication_match: true
+    reviewed: false
+
+  - inn: bortezomib
+    synonyms: []
+    brands: []
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: human papillomavirus vaccine
+    synonyms: ["hpv vaccine"]
+    brands: []
+    category: vaccine
+    oncology_role: prevention
+    cancer_types: [cervical]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: bcg
+    synonyms: ["bacillus calmette-guerin", "bcg live"]
+    brands: []
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [bladder]
+    originator_firm: null
+    # Only intravesical BCG for bladder cancer is oncology; the TB vaccine is not.
+    requires_indication_match: true
+    reviewed: false

@@ -1,0 +1,73 @@
+# CDSCO source registry (architecture.md §4.1; filled in by task P1.1).
+#
+# Fields for each source:
+#   source_id        Stable id stored in source_documents.source_id. Never rename one in use.
+#   description      What the source is.
+#   listing_url      Page the crawler reads to discover documents (null if not known yet).
+#   link_selector    CSS selector for document links on the listing page.
+#   link_pattern     Optional regex the document URL must match.
+#   known_documents  Document URLs known in advance (fetched even if the listing changes).
+#   format           pdf | html
+#   refresh          How often to check: weekly | monthly
+#   phase            Implementation phase that enables this source.
+#   enabled          Whether the pipeline processes it.
+#
+# URLs must be kept exactly as CDSCO publishes them, including encoded spaces (EC-P1A-07).
+
+sources:
+  - source_id: new_drugs_yearly
+    description: Yearly lists of new drugs approved in India
+    listing_url: https://cdsco.gov.in/opencms/opencms/en/Approval_new/Approved-New-Drugs/
+    link_selector: "a[href$='.pdf']"
+    link_pattern: null
+    known_documents: []
+    format: pdf
+    refresh: monthly
+    phase: P1
+    enabled: true
+
+  - source_id: ct18_rdna
+    description: New drugs of r-DNA origin approved for import and marketing (Form CT-18)
+    listing_url: null  # TODO(P1.1): find the listing page that links to these PDFs
+    link_selector: "a[href$='.pdf']"
+    link_pattern: "CT-18"
+    known_documents:
+      - https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadBiologicalrDNA/CT-18%20Approvals%20Jan,%202020%20-%20June%202026.pdf
+      - https://www.cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadBiologicalrDNA/CT-18%20Approvals%20Jan,%202020%20-%20march%202026.pdf
+    format: pdf
+    refresh: monthly
+    phase: P1
+    enabled: true
+
+  - source_id: vaccines_import
+    description: Import permissions granted for human vaccines
+    listing_url: https://cdsco.gov.in/opencms/opencms/en/biologicals/Vaccines
+    link_selector: null  # TODO(P4.1)
+    link_pattern: null
+    known_documents: []
+    format: pdf
+    refresh: monthly
+    phase: P4
+    enabled: false
+
+  - source_id: vaccines_mfg
+    description: Manufacturing permissions granted for human vaccines
+    listing_url: https://cdsco.gov.in/opencms/opencms/en/biologicals/Vaccines
+    link_selector: null  # TODO(P4.1)
+    link_pattern: null
+    known_documents: []
+    format: pdf
+    refresh: monthly
+    phase: P4
+    enabled: false
+
+  - source_id: nsq_alerts
+    description: Monthly Drug Alert / Not of Standard Quality (NSQ) lists
+    listing_url: null  # TODO(P4.6)
+    link_selector: null
+    link_pattern: null
+    known_documents: []
+    format: pdf
+    refresh: weekly
+    phase: P4
+    enabled: false

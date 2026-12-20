@@ -1,0 +1,5 @@
+# Normalise line endings so scripts work in Docker and CI on Linux (EC-P0-07)
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.pdf binary
+*.png binary

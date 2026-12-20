@@ -1,0 +1,26 @@
+# Dosage form vocabulary (architecture.md §5.2; used by task P1.11).
+#
+# Each controlled value lists the source wordings that map to it. Matching is
+# case-insensitive after collapsing whitespace. The original wording is always
+# kept in raw_text. Anything that matches nothing maps to "other" and is logged.
+
+dosage_forms:
+  vial: ["vial", "single-use vial", "single dose vial", "multi-dose vial"]
+  prefilled_syringe: ["prefilled syringe", "pre-filled syringe", "pfs"]
+  lyophilised_powder:
+    - "lyophilised powder"
+    - "lyophilized powder"
+    - "lyophilized powder for solution for infusion"
+    - "powder for concentrate"
+    - "freeze-dried"
+  solution_for_injection: ["solution for injection", "injection", "injectable solution"]
+  concentrate_for_infusion: ["concentrate for solution for infusion", "concentrate for infusion"]
+  suspension: ["suspension for injection", "injectable suspension", "suspension"]
+  other: []
+
+routes:
+  iv: ["intravenous", "i.v.", "iv"]
+  sc: ["subcutaneous", "s.c.", "sc"]
+  im: ["intramuscular", "i.m.", "im"]
+  intravesical: ["intravesical"]
+  other: []

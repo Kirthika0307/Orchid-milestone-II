@@ -1,0 +1,15 @@
+# Column header map for source ct18_rdna (architecture.md §5.1; task P1.8).
+#
+# Each canonical field lists the header texts that map to it. Matching is
+# case-insensitive after collapsing whitespace and joining multi-line headers.
+# Headers that match no entry are logged, and the document goes to review.
+#
+# TODO(P1.8): check every variant against the real PDFs before Phase 1 exits.
+
+serial_number: ["s. no", "s.no", "sl. no", "sr. no"]
+product_name: ["name of the drug", "drug name", "name of product"]
+firm_name: ["name of the firm", "applicant", "importer"]
+indication: ["indication", "indications", "therapeutic indication"]
+dosage_form_and_strength: ["dosage form", "strength", "dosage form & strength"]
+approval_date: ["date of approval", "date of issue", "approval date"]
+permission_number: ["permission no", "permission number", "form ct-18 no"]

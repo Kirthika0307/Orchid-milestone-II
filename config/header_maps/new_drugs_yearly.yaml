@@ -1,0 +1,13 @@
+# Column header map for source new_drugs_yearly (architecture.md §5.1; task P1.8).
+# Same format as ct18_rdna.yaml. Column order differs between years, so mapping is
+# always by header text, never by position (EC-P1B-06).
+#
+# TODO(P1.8): check every variant against the yearly PDFs before Phase 1 exits.
+
+serial_number: ["s. no", "s.no", "sl. no", "sr. no"]
+product_name: ["name of the drug", "drug name", "name of drug"]
+firm_name: ["name of the firm", "firm name", "applicant"]
+indication: ["indication", "indications"]
+dosage_form_and_strength: ["dosage form", "strength", "dosage form & strength"]
+approval_date: ["date of approval", "approval date", "date of issue"]
+permission_number: ["permission no", "permission number"]
