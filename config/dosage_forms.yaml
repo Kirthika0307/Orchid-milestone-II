@@ -16,6 +16,8 @@ dosage_forms:
   solution_for_injection: ["solution for injection", "injection", "injectable solution"]
   concentrate_for_infusion: ["concentrate for solution for infusion", "concentrate for infusion"]
   suspension: ["suspension for injection", "injectable suspension", "suspension"]
+  # Not injectable. Kept so mixed lists can be filtered (EC-P1C-16).
+  oral_solid: ["tablet", "tablets", "capsule", "capsules"]
   other: []
 
 routes:

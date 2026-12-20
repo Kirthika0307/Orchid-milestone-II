@@ -147,7 +147,8 @@ class ApprovalRecord(Base):
     indication: Mapped[str | None] = mapped_column(Text)
     dosage_form: Mapped[str | None] = mapped_column(Text)
     strength_raw: Mapped[str | None] = mapped_column(Text)
-    strength: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # A list of {value, unit, per_value, per_unit, text}: one cell can hold several.
+    strength: Mapped[Any] = mapped_column(JSONB, nullable=True)
     route: Mapped[str | None] = mapped_column(Text)
     manufacturer_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("manufacturers.id"))
     firm_name_raw: Mapped[str | None] = mapped_column(Text)

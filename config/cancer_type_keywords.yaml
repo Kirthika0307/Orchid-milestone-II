@@ -1,44 +1,97 @@
 # Cancer-type keyword rules (architecture.md §5.4; filled in by task P1.18).
 #
-# general:      regexes that mark an indication as cancer-related.
+# general:      regexes that mark an indication as cancer-related (case-insensitive).
+# general_case_sensitive: the same, for abbreviations that are ordinary words in
+#               lower case (ALL, HL), EC-P1D-06.
 # exclusions:   regexes that must NOT count as cancer even though they contain a
-#               cancer-like word (EC-P1D-03). Exclusions are checked first.
-# cancer_types: the controlled list of cancer types. Each has regexes over the
-#               indication text. Patterns are case-insensitive unless the type sets
-#               case_sensitive: true (short forms such as ALL and MM, EC-P1D-06).
+#               cancer-like word (EC-P1D-03). Matches are removed before checking.
+# negations:    regexes that start a negated clause (EC-P1D-04). The text from the
+#               match to the end of its clause is removed before checking.
+# supportive:   regexes for supportive care in cancer patients, such as chemotherapy-
+#               induced neutropenia or vomiting (EC-P1D-13). They count only when the
+#               indication also names a cancer or a cancer therapy.
+# tumour_agnostic: regexes for tumour-agnostic approvals (EC-P1D-09).
+# cancer_types: the controlled list of cancer types (architecture.md §5.4). Each has
+#               regexes over the indication text: `patterns` are case-insensitive,
+#               `case_sensitive_patterns` are not (short forms such as ALL and MM).
 #
-# TODO(P1.18): extend the patterns and test them against the tagging gold set.
+# Patterns were checked against "CT-18 Approvals Jan, 2020 - June 2026.pdf".
+# TODO(P1.18): test them against the tagging gold set once it is labelled.
 
 general:
   - '\bcancers?\b'
-  - '\bcarcinomas?\b'
-  - '\b(lymphoma|leuka?emia|myeloma|melanoma|sarcoma)s?\b'
+  - '\b\w*carcinomas?\b'          # also adenocarcinoma, cholangiocarcinoma
+  - '\b\w*(lymphoma|leuka?emia|myeloma|melanoma|sarcoma|blastoma)s?\b'
   - '\btumou?rs?\b'
-  - '\bneoplasm'
+  - '\bneoplas'
   - '\bmetasta'
   - '\bmalignan'
+  - '\bhodgkin'
+  - '\bmyelodysplastic\b'
+  - '\bmyeloproliferative\b'
+  - '\bmesothelioma\b'
+  - '\bglioma\b|\bglioblastoma\b'
+
+general_case_sensitive:
+  - '\b(NSCLC|SCLC|HCC|RCC|m?CRC|HNSCC|SCCHN|ESCC|GEJC|uHCC|BTC|TNBC)\b'
+  - '\b(AML|ALL|CLL|CML|MDS|DLBCL|NHL|cHL|HL|MM)\b'
 
 exclusions:
   - '\btumou?r necrosis factor\b'
-  - '\bbenign\b'
-  - '\bnot (indicated|approved) for\b'
+  - '\bbenign [a-z ]*(hyperplasia|tumou?rs?|neoplasms?)\b'
+
+negations:
+  - '\bnot (indicated|approved|recommended) (for|in)\b'
+
+supportive:
+  - '\bchemotherapy[- ]induced\b'
+  - '\bfebrile neutropenia\b'
+  - '\breceiving (myelosuppressive|chemotherapy|anti-?cancer)'
+  - '\bnausea and vomiting\b'
+  - '\btumou?r lysis\b'
+  - '\banae?mia (due to|associated with|in patients with)\b'
+
+tumour_agnostic:
+  - '\bMSI-H\b'
+  - '\bdMMR\b'
+  - '\btumou?r[- ]agnostic\b'
+  - '\bregardless of (tumou?r type|primary site)\b'
 
 cancer_types:
-  breast:            { patterns: ['\bbreast\b'] }
-  lung:              { patterns: ['\blung\b', '\bNSCLC\b', '\bSCLC\b'] }
+  breast:            { patterns: ['\bbreast\b'], case_sensitive_patterns: ['\bTNBC\b'] }
+  lung:              { patterns: ['\blung\b', '\bmesothelioma\b'], case_sensitive_patterns: ['\b(NSCLC|SCLC)\b'] }
   cervical:          { patterns: ['\bcervi(x|cal)\b'] }
-  colorectal:        { patterns: ['\bcolorectal\b', '\bcolon\b', '\brectal\b', '\bmCRC\b'] }
-  gastric:           { patterns: ['\bgastric\b', '\bstomach\b', '\bgastro-?oesophageal\b', '\bGEJ\b'] }
-  head_and_neck:     { patterns: ['\bhead and neck\b', '\bHNSCC\b'] }
-  prostate:          { patterns: ['\bprostat(e|ic) (cancer|carcinoma)\b'] }
-  ovarian:           { patterns: ['\bovar(y|ian)\b'] }
+  colorectal:        { patterns: ['\bcolorectal\b', '\bcolon\b', '\brectal\b'], case_sensitive_patterns: ['\bm?CRC\b'] }
+  # Oesophageal and gastro-oesophageal junction cancers are grouped with gastric.
+  gastric:
+    patterns: ['\bgastric\b', '\bstomach\b', '\bgastro-?o?esophageal\b', '\bo?esophag(eal|us)\b']
+    case_sensitive_patterns: ['\b(GEJ|GEJC|ESCC|EAC)\b']
+  head_and_neck:
+    patterns: ['\bhead and neck\b', '\bnasopharyn', '\boral cavity\b', '\blaryn', '\bthyroid (cancer|carcinoma)\b']
+    case_sensitive_patterns: ['\b(HNSCC|SCCHN|NPC)\b']
+  prostate:          { patterns: ['\bprostat(e|ic) (cancer|carcinoma|adenocarcinoma)\b', '\bmCRPC\b'] }
+  ovarian:           { patterns: ['\bovar(y|ian)\b', '\bfallopian\b', '\bprimary peritoneal\b'] }
   bladder:           { patterns: ['\bbladder\b', '\burothelial\b'] }
-  renal:             { patterns: ['\brenal cell\b', '\bRCC\b'] }
-  liver:             { patterns: ['\bhepatocellular\b', '\bHCC\b'] }
-  melanoma_skin:     { patterns: ['\bmelanoma\b'] }
-  haematological:    { patterns: ['\bhaematolog', '\bhematolog', '\bblood cancer\b'] }
-  multiple_myeloma:  { patterns: ['\bmultiple myeloma\b'], case_sensitive_patterns: ['\bMM\b'] }
-  lymphoma:          { patterns: ['\blymphoma\b'] }
-  leukaemia:         { patterns: ['\bleuka?emia\b'], case_sensitive_patterns: ['\b(AML|CLL|CML)\b', '\bALL\b'] }
-  paediatric:        { patterns: ['\bpa?ediatric\b', '\bchildren\b'] }
-  other_solid:       { patterns: ['\bsolid tumou?rs?\b'] }
+  renal:             { patterns: ['\brenal cell\b'], case_sensitive_patterns: ['\bRCC\b'] }
+  liver:             { patterns: ['\bhepatocellular\b', '\bliver cancer\b'], case_sensitive_patterns: ['\bu?HCC\b'] }
+  melanoma_skin:     { patterns: ['\bmelanoma\b', '\bmerkel cell\b', '\bcutaneous squamous\b', '\bbasal cell carcinoma\b'] }
+  haematological:
+    patterns: ['\bhaematolog\w* malignan', '\bhematolog\w* malignan', '\bblood cancer\b', '\bmyelodysplastic\b', '\bmyeloproliferative\b', '\bmyelofibrosis\b']
+    case_sensitive_patterns: ['\bMDS\b']
+  multiple_myeloma:  { patterns: ['\bmultiple myeloma\b', '\bplasma cell myeloma\b'], case_sensitive_patterns: ['\bMM\b'] }
+  lymphoma:          { patterns: ['\blymphomas?\b', '\bhodgkin', '\bmycosis fungoides\b'], case_sensitive_patterns: ['\b(DLBCL|NHL|cHL|HL)\b'] }
+  leukaemia:         { patterns: ['\bleuka?emias?\b'], case_sensitive_patterns: ['\b(AML|CLL|CML)\b', '\bALL\b'] }
+  # Childhood cancers only: "paediatric patients" with an adult cancer is not enough.
+  paediatric:
+    patterns: ['\bpa?ediatric (cancer|oncolog|solid tumou?r)', '\bchildhood cancer', '\bneuroblastoma\b', '\bretinoblastoma\b', '\bwilms\b']
+  other_solid:
+    patterns:
+      - '\bsolid tumou?rs?\b'
+      - '\bbiliary tract\b'
+      - '\bcholangiocarcinoma\b'
+      - '\bgallbladder\b'
+      - '\bendometri(al|um) (cancer|carcinoma)\b'
+      - '\bpancrea\w* (cancer|adenocarcinoma|carcinoma)\b'
+      - '\bsarcomas?\b'
+      - '\bglioma\b|\bglioblastoma\b'
+    case_sensitive_patterns: ['\bBTC\b']

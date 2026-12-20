@@ -4,7 +4,7 @@ An AI-powered assistant that helps users find and understand cancer injectables 
 
 > **For information only; consult a qualified oncologist.** This is not a medical advisor and is not affiliated with CDSCO.
 
-**Status:** Phase 0 (foundation). The stack runs and the database schema is in place. There is no data or search yet.
+**Status:** Phase 1 (ingestion) in progress. The pipeline crawls, extracts, normalises and tags CDSCO approval PDFs. It has been tested on generated PDFs only; no real CDSCO data is loaded yet, and there is no search yet.
 
 ## Documents
 
@@ -66,8 +66,23 @@ make test-integration
 | `make test` | `.\scripts\dev.ps1 test` | Unit tests, then integration tests |
 | `make lint` / `make format` | `lint` / `format` | Check / fix code style (ruff, black) |
 | `make typecheck` | `typecheck` | Run mypy |
-| `make ingest` | `ingest` | Run the ingestion pipeline (placeholder until Phase 1) |
+| `make ingest` | `ingest` | Run the ingestion pipeline into the database |
 | `make evals` | `evals` | Run the eval harness offline |
+
+## Running the pipeline
+
+```powershell
+# Fixture PDFs only, results to a file; no database and no network
+.\.venv\Scripts\python -m ingestion.pipeline --offline --dry-run data/dry-run.jsonl
+
+# Crawl CDSCO and load into the database
+.\.venv\Scripts\python -m ingestion.pipeline --source ct18_rdna
+
+# Score a dry run against the gold sets in evals/gold/
+.\.venv\Scripts\python evals/run_evals.py extraction --predictions data/dry-run.jsonl
+```
+
+`--offline` reads PDFs from `tests/fixtures/pdfs/<source_id>/`. `--reprocess` runs extraction and tagging again on documents already loaded. Rows that fail validation go to the `review_queue` table rather than `approval_records`.
 
 ## Settings
 
@@ -77,7 +92,7 @@ All settings are environment variables; see [.env.example](.env.example). The AP
 
 ```
 app/            FastAPI app: settings, database models, API routes
-ingestion/      Offline pipeline: crawl, extract, normalise, tag (Phase 1)
+ingestion/      Offline pipeline: crawl, register, extract, normalise, tag, store
 migrations/     Alembic migrations
 config/         Source registry, header maps, oncology dictionary, keyword rules
 evals/          Gold sets and the evaluation harness

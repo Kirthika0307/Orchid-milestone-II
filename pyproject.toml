@@ -39,6 +39,8 @@ dev = [
     "mypy>=1.10",
     "types-PyYAML>=6.0",
     "pre-commit>=3.7",
+    # Generates small table PDFs for extraction tests.
+    "fpdf2>=2.7",
 ]
 
 [tool.setuptools.packages.find]

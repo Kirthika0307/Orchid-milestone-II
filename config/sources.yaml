@@ -11,6 +11,9 @@
 #   refresh          How often to check: weekly | monthly
 #   phase            Implementation phase that enables this source.
 #   enabled          Whether the pipeline processes it.
+#   expects_permission_number / expects_approval_date
+#                    Rows missing these go to the review queue (task P1.15).
+#   default_origin   imported | domestic | unknown, used when the table has no origin column.
 #
 # URLs must be kept exactly as CDSCO publishes them, including encoded spaces (EC-P1A-07).
 
@@ -25,6 +28,9 @@ sources:
     refresh: monthly
     phase: P1
     enabled: true
+    expects_permission_number: false  # TODO(P1.8): check against the yearly PDFs
+    expects_approval_date: true
+    default_origin: unknown
 
   - source_id: ct18_rdna
     description: New drugs of r-DNA origin approved for import and marketing (Form CT-18)
@@ -38,6 +44,11 @@ sources:
     refresh: monthly
     phase: P1
     enabled: true
+    expects_permission_number: true
+    expects_approval_date: true
+    # Confirmed: the June 2026 list is titled "approved for import and marketing", and every
+    # one of its 157 rows has a permission number and a date.
+    default_origin: imported
 
   - source_id: vaccines_import
     description: Import permissions granted for human vaccines

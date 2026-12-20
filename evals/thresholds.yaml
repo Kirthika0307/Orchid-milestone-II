@@ -1,0 +1,16 @@
+# Gates per suite (docs/eval.md §6.3). A metric listed here must meet its gate for the
+# suite to pass. mode: min (default) means value >= gate; max means value <= gate.
+# from_phase: the gate applies from that phase onwards (the harness reads PHASE below).
+
+phase: P1
+
+extraction:
+  row_recall:          { gate: 0.98 }
+  row_precision:       { gate: 0.98 }
+  key_field_exact:     { gate: 0.95 }
+
+tagging:
+  oncology_precision:  { gate: 0.97 }
+  oncology_recall:     { gate: 0.90 }
+  # Raised to 0.93, and cancer-type F1 added, from Phase 4.
+  cancer_type_micro_f1: { gate: 0.85, from_phase: P4 }

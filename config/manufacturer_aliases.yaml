@@ -1,0 +1,10 @@
+# Manufacturer and importer aliases (task P1.13).
+#
+# Each entry is one legal entity: its canonical display name and other names that
+# refer to the SAME entity. Only add an alias you have confirmed. Similar-looking
+# names are never merged automatically (EC-P1C-23).
+#
+#   - canonical: Bristol-Myers Squibb India Pvt. Ltd.
+#     aliases: ["Bristol Myers Squibb India Private Limited", "BMS India"]
+
+manufacturers: []
