@@ -74,6 +74,10 @@ def facets(
                 limit=MAX_NAMED_VALUES,
             ),
         ),
+        "brand_names": _counts(
+            session,
+            grouped(ApprovalRecord.brand_name, limit=MAX_NAMED_VALUES),
+        ),
         "manufacturers": _counts(
             session,
             grouped(

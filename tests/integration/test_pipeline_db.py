@@ -99,6 +99,37 @@ def test_rerun_skips_known_document_and_reprocess_upserts(engine: Engine, tmp_pa
     assert _count(engine, "SELECT count(*) FROM approval_records") == 4  # updated, not duplicated
 
 
+def test_failed_document_is_retried_on_the_next_pipeline_run(
+    engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import ingestion.pipeline as pipeline
+    from ingestion.extract.headers import HeaderMap
+    from ingestion.normalise.record import NormaliseContext
+    from ingestion.pipeline import DocumentInput, DocumentOutput
+    from ingestion.sources import SourceConfig
+
+    original = pipeline.process_document
+    first_attempt = True
+
+    def fail_once(
+        doc: DocumentInput, source: SourceConfig, header_map: HeaderMap, ctx: NormaliseContext
+    ) -> DocumentOutput:
+        nonlocal first_attempt
+        if first_attempt:
+            first_attempt = False
+            raise RuntimeError("simulated extraction failure")
+        return original(doc, source, header_map, ctx)
+
+    monkeypatch.setattr(pipeline, "process_document", fail_once)
+    first = _run(tmp_path)
+    second = _run(tmp_path)
+
+    assert first["failed_sources"]
+    assert second["failed_sources"] == {}
+    assert second["records"] == 4
+    assert _count(engine, "SELECT count(*) FROM dataset_versions WHERE status = 'published'") == 1
+
+
 def test_manual_tags_survive_reprocessing(engine: Engine, tmp_path: Path) -> None:
     _run(tmp_path)
     with engine.begin() as conn:

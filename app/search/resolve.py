@@ -166,14 +166,27 @@ class NameCatalog:
         hit = self.dictionary.resolve(text)
         inns = list(hit.inns) if hit.method in ("exact", "brand", "fuzzy") else []
         words = match_key(text).split()
-        for n in (3, 2, 1):
+        brands = self.dictionary.brands
+        used: set[int] = set()  # the longest name wins: "trastuzumab emtansine" is not
+        for n in (3, 2, 1):  # also "trastuzumab"
             for i in range(len(words) - n + 1):
+                span = set(range(i, i + n))
+                if span & used:
+                    continue
                 phrase = " ".join(words[i : i + n])
                 if phrase in self.ingredient_names:
                     inns.append(self.ingredient_names[phrase])
+                    used |= span
+                elif phrase in brands and len(phrase) >= 4:
+                    inns.append(brands[phrase])  # "Can I switch from Herceptin ..."
+                    used |= span
                 elif phrase in self.record_brands and len(phrase) >= 4:
                     brand_ids = self.record_brands[phrase]
                     inns.extend(inn for inn, id_ in self.inn_ids.items() if id_ in brand_ids)
+                    used |= span
+        if hit.method == "exact" and len(hit.inns) == 1 and " " in hit.inns[0]:
+            # A multi-word INN matched as a whole: drop INNs that are only part of it.
+            inns = [i for i in inns if i == hit.inns[0] or i not in hit.inns[0]]
         return self._ids(dict.fromkeys(inns))[0]
 
     def cancer_types_in_text(self, text: str, synonyms: dict[str, str]) -> list[str]:

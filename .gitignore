@@ -31,6 +31,12 @@ evals/reports/*
 web/node_modules/
 web/.next/
 
+# Terraform state and provider cache
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
 # Editors and OS
 .vscode/
 .idea/

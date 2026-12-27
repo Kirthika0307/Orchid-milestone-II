@@ -137,6 +137,11 @@ class IngredientIndex:
         """match_key(INN or synonym) -> INN, for callers that match names themselves."""
         return dict(self._names)
 
+    @property
+    def brands(self) -> dict[str, str]:
+        """match_key(brand) -> INN."""
+        return dict(self._brands)
+
     def entry(self, inn: str) -> IngredientEntry | None:
         return self.entries.get(inn)
 

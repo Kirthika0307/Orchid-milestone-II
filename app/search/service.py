@@ -1,13 +1,22 @@
-"""Search without an LLM (task P2.5): resolve names, retrieve, explain, assemble the reply.
+"""Search (tasks P2.5, P3.5-P3.9): parse, resolve names, retrieve, answer, assemble.
 
-`answer` is always null in Phase 2. The response still has every field the Phase 3
-answer will sit beside, so the UI does not change when answers arrive.
+Flow for a question:
+1. The parser model turns the question into filters (UI filters win). Without a
+   model, or if it fails, the words are searched as they are (EC-P3A-01).
+2. Names are resolved and the hybrid retriever ranks records (keyword + vector).
+3. No records: the fixed no-match message, with no model call (P3.8).
+   Otherwise the answer model writes a grounded, validated answer (P3.6-P3.13), or
+   the template fallback is used.
+Search works with no LLM key and no embedding model: `answer` is then the template
+answer built from the records, and ranking uses keywords only.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,7 +25,15 @@ from app.core.config import Settings
 from app.core.dataset import current_dataset
 from app.core.models import ApprovalRecord
 from app.guardrails.disclaimer import DISCLAIMER, NOTICE
+from app.llm.answer import (
+    AnswerSettings,
+    generate_answer,
+    no_match_answer,
+    out_of_scope_answer,
+)
+from app.llm.client import LLMClient
 from app.search.filters import SearchFilters, SearchRequest
+from app.search.query_parser import parse_query
 from app.search.query_text import clean_query
 from app.search.resolve import NameCatalog, ResolvedName, load_catalog
 from app.search.retriever import (
@@ -25,7 +42,19 @@ from app.search.retriever import (
     count_statement,
     retrieve,
 )
+from app.search.trends import stats as result_stats
 from app.search.vocab import vocabulary
+from ingestion.embeddings import try_load_embedder
+
+logger = logging.getLogger(__name__)
+ANSWER_CANDIDATES = 60  # ranked records read for the prompt, before deduplication
+SUBJECT_FIELDS = (
+    "active_ingredients",
+    "brand_names",
+    "manufacturers",
+    "cancer_types",
+    "product_categories",
+)
 
 NO_MATCH_MESSAGE = (
     "No matching CDSCO approval was found for this search. This does not mean that no such "
@@ -136,6 +165,7 @@ def serialise(item: RetrievedRecord, plan: SearchPlan | None = None) -> dict[str
         "brand_name": r.brand_name,
         "active_ingredient": item.inn or r.active_ingredient_raw,
         "active_ingredient_raw": r.active_ingredient_raw,
+        "raw_text": r.raw_text,
         "category": r.product_category,
         "is_biosimilar": r.is_biosimilar,
         "is_originator": r.is_originator,
@@ -176,9 +206,63 @@ def _is_empty(request: SearchRequest, plan: SearchPlan) -> bool:
     return not plan.has_query and request.filters == SearchFilters()
 
 
-def search(session: Session, request: SearchRequest, settings: Settings) -> dict[str, Any]:
+def _add_vector(plan: SearchPlan, text: str, settings: Settings) -> None:
+    if not plan.has_query or settings.embedding_backend == "none":
+        return
+    embedder = try_load_embedder(
+        settings.embedding_backend, settings.embedding_model, settings.embedding_dim
+    )
+    if embedder is None:
+        return
+    try:
+        plan.query_vector = embedder.embed_query(text)
+    except Exception:
+        logger.exception("query embedding failed; keyword search only")
+        return
+    plan.embedding_model = embedder.name
+    plan.vector_min_similarity = settings.vector_min_similarity
+
+
+def _known_names(catalog: NameCatalog) -> tuple[list[str], list[str]]:
+    names = (
+        set(catalog.ingredient_names) | set(catalog.dictionary.brands) | set(catalog.record_brands)
+    )
+    return sorted(names), sorted(set(catalog.manufacturers.values()))
+
+
+def search(
+    session: Session,
+    request: SearchRequest,
+    settings: Settings,
+    llm: LLMClient | None = None,
+    *,
+    today: date | None = None,
+    mode: Literal["hybrid", "keyword", "vector"] = "hybrid",
+) -> dict[str, Any]:
+    today = today or date.today()
     catalog = load_catalog(session, settings.config_dir.resolve())
+    vocab = vocabulary()
+    question = request.query.strip()
+    parsed = parse_query(
+        clean_query(question).text if question else "",
+        request.filters,
+        client=llm,
+        model=settings.groq_query_model,
+        timeout_s=settings.llm_parser_timeout_s,
+        catalog=catalog,
+        vocab=vocab,
+        today=today,
+    )
+    # The question's subject became a filter, so its words need not match as well.
+    from_question = parsed.parser == "llm" and any(
+        getattr(parsed.filters, name) != getattr(request.filters, name) for name in SUBJECT_FIELDS
+    )
+    request = request.model_copy(update={"filters": parsed.filters})
     plan, resolved, notices = build_plan(request, catalog)
+    plan.text_required = not from_question
+    plan.mode = mode
+    notices = parsed.notices + notices
+    _add_vector(plan, parsed.semantic_query or plan.query_text, settings)
     page_size = min(request.page_size, settings.ui_max_results)
     found = retrieve(
         session,
@@ -222,6 +306,58 @@ def search(session: Session, request: SearchRequest, settings: Settings) -> dict
                     f"{others} non-oncology record(s) matched and are not shown."
                 )
 
+    advice = parsed.intent == "medical_advice"
+    answer: dict[str, Any] | None = None
+    stats: dict[str, Any] = {"total_matches": found.total, "shown": 0}
+    if request.include_answer and parsed.intent == "out_of_scope":
+        answer = out_of_scope_answer()
+        stats = {"total_matches": 0, "shown": 0}
+    elif request.include_answer and plan.has_query:
+        if found.total == 0:
+            answer = no_match_answer(advice=advice)
+        else:
+            stats = result_stats(
+                session,
+                plan,
+                total=found.total,
+                shown=0,
+                intent=parsed.intent,
+                today=today,
+                coverage=span,
+            )
+            top = (
+                found
+                if request.page == 1 and page_size >= ANSWER_CANDIDATES
+                else retrieve(
+                    session,
+                    plan,
+                    limit=ANSWER_CANDIDATES,
+                    offset=0,
+                    alert_min=settings.nsq_match_min / 100,
+                )
+            )
+            names, firms = _known_names(catalog)
+            result = generate_answer(
+                client=llm,
+                question=plan.query_text,
+                filters=request.filters.model_dump(exclude_defaults=True),
+                items=top.records,
+                stats=stats,
+                settings=AnswerSettings(
+                    model=settings.groq_answer_model,
+                    max_records=settings.prompt_max_records,
+                    max_tokens=settings.llm_answer_max_tokens,
+                    effort=settings.llm_answer_effort,
+                    timeout_s=settings.llm_answer_timeout_s,
+                    server_fallback=settings.llm_server_fallback,
+                ),
+                known_names=names,
+                known_firms=firms,
+                advice=advice,
+            )
+            answer = result.body
+            stats["shown"] = answer["shown"]
+
     dataset = current_dataset(session)
     resolved_filters = request.filters.model_dump(exclude_defaults=True)
     if resolved:
@@ -236,10 +372,16 @@ def search(session: Session, request: SearchRequest, settings: Settings) -> dict
     return {
         "dataset_version": dataset.dataset_version,
         "data_as_of": dataset.data_as_of,
-        "intent": None,
+        "intent": parsed.intent,
+        "parser": parsed.parser,
         "query": plan.query_text,
         "resolved_filters": resolved_filters,
-        "answer": None,
+        "answer": answer,
+        "stats": stats,
+        "retrieval": {
+            "mode": "hybrid" if plan.query_vector is not None else "keyword",
+            "embedding_model": plan.embedding_model,
+        },
         "results": [serialise(item, plan) for item in found.records],
         "total": found.total,
         "page": request.page,

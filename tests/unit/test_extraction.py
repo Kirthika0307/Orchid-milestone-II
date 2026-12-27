@@ -235,3 +235,26 @@ def test_quality_score(header_map: HeaderMap) -> None:
     sparse = score_table([["x", None, None], [None, None, None]], header_map)
     assert passes(good) and not passes(sparse)
     assert score_table([], header_map) == 0.0
+
+
+def test_ocr_fallback_reports_missing_executable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ingestion.extract.ocr import ocr_pdf
+
+    source = tmp_path / "scan.pdf"
+    source.write_bytes(b"%PDF")
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+    result = ocr_pdf(source, tmp_path / "ocr.pdf")
+    assert not result.used_ocr
+    assert result.path == source
+
+
+def test_camelot_fallback_fails_cleanly_when_not_installed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ingestion.extract.camelot_extractor import CamelotUnavailable, extract_pdf
+
+    monkeypatch.setitem(__import__("sys").modules, "camelot", None)
+    with pytest.raises(CamelotUnavailable):
+        extract_pdf(tmp_path / "missing.pdf")

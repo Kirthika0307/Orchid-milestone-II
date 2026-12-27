@@ -60,6 +60,9 @@ sources:
     refresh: monthly
     phase: P4
     enabled: false
+    expects_permission_number: true
+    expects_approval_date: true
+    default_origin: imported
 
   - source_id: vaccines_mfg
     description: Manufacturing permissions granted for human vaccines
@@ -71,6 +74,9 @@ sources:
     refresh: monthly
     phase: P4
     enabled: false
+    expects_permission_number: true
+    expects_approval_date: true
+    default_origin: domestic
 
   - source_id: nsq_alerts
     description: Monthly Drug Alert / Not of Standard Quality (NSQ) lists

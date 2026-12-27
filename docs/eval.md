@@ -383,8 +383,12 @@ options:
   --compare-baseline       compare with evals/reports/baselines/<suite>.json
   --update-baseline        accept this run as the new baseline (needs a reviewer)
   --fail-on-gate           exit non-zero if any gate fails (used in CI)
+  --require-run            also fail if the selected suite is skipped or unavailable
   --seed <n>               fix sampling for repeatable runs
 ```
+
+CI uses `--require-run` for required release gates so a missing database, gold dataset, or LLM
+credential cannot be reported as a successful evaluation.
 
 ### 6.3 Thresholds file
 
@@ -423,7 +427,7 @@ Each run writes `evals/reports/<suite>-<timestamp>.json` and a Markdown summary:
 ```text
 Suite: answers        Run: 2026-12-18T10:04Z      Gate: PASS
 Dataset version: 2026-12-15T02:00:00Z#41
-Prompt: answer_v3     Model: claude-sonnet-5-5    Judge: faithfulness_v1
+Prompt: answer_v1     Model: openai/gpt-oss-120b    Judge: faithfulness_v1
 Gold set: queries v1.4 (100 items)
 
 Metric                    Value    Target   Baseline   Δ      Status

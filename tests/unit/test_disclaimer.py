@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.api import search as search_api
 from app.core import db
+from app.core.dataset import DatasetInfo
 from app.guardrails.disclaimer import (
     DISCLAIMER,
     NOTICE,
@@ -47,8 +48,9 @@ def test_health_has_disclaimer(client: TestClient) -> None:
 
 
 def test_search_has_disclaimer(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(search_api, "current_dataset", lambda session: DatasetInfo(None, None))
     monkeypatch.setattr(
-        search_api.service, "search", lambda session, request, settings: {"total": 0}
+        search_api.service, "search", lambda session, request, settings, llm=None: {"total": 0}
     )
     assert _check(client.post("/api/search", json={"query": "x"}))["total"] == 0
 

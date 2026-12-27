@@ -1,0 +1,202 @@
+name: Deploy production
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: omii-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'Kirthika0307/cancer-injectables' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_REGION: ap-south-1
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_KEY: ${{ vars.TF_STATE_KEY }}
+      AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Validate deployment configuration
+        run: |
+          for name in TF_STATE_BUCKET TF_STATE_KEY AWS_DEPLOY_ROLE_ARN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Configure the $name variable in the protected production environment."
+              exit 1
+            fi
+          done
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Load Terraform outputs
+        id: infra
+        working-directory: infra/aws
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=$TF_STATE_KEY" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+          terraform validate
+          echo "cluster=$(terraform output -raw ecs_cluster_name)" >> "$GITHUB_OUTPUT"
+          echo "api_service=$(terraform output -raw api_service_name)" >> "$GITHUB_OUTPUT"
+          echo "worker_service=$(terraform output -raw worker_service_name)" >> "$GITHUB_OUTPUT"
+          echo "web_service=$(terraform output -raw web_service_name)" >> "$GITHUB_OUTPUT"
+          echo "api_family=$(terraform output -raw api_task_family)" >> "$GITHUB_OUTPUT"
+          echo "worker_family=$(terraform output -raw worker_task_family)" >> "$GITHUB_OUTPUT"
+          echo "web_family=$(terraform output -raw web_task_family)" >> "$GITHUB_OUTPUT"
+          echo "migration_family=$(terraform output -raw migration_task_family)" >> "$GITHUB_OUTPUT"
+          echo "api_repository=$(terraform output -raw api_ecr_repository)" >> "$GITHUB_OUTPUT"
+          echo "web_repository=$(terraform output -raw web_ecr_repository)" >> "$GITHUB_OUTPUT"
+          echo "application_url=$(terraform output -raw application_url)" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate Docker to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push immutable release images
+        env:
+          API_REPOSITORY: ${{ steps.infra.outputs.api_repository }}
+          WEB_REPOSITORY: ${{ steps.infra.outputs.web_repository }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}-${{ github.run_number }}-${{ github.run_attempt }}
+        run: |
+          docker build --pull -t "$API_REPOSITORY:$IMAGE_TAG" .
+          docker build --pull -t "$WEB_REPOSITORY:$IMAGE_TAG" ./web
+          docker push "$API_REPOSITORY:$IMAGE_TAG"
+          docker push "$WEB_REPOSITORY:$IMAGE_TAG"
+          API_REPOSITORY_NAME="${API_REPOSITORY#*/}"
+          WEB_REPOSITORY_NAME="${WEB_REPOSITORY#*/}"
+          API_DIGEST=$(aws ecr describe-images --repository-name "$API_REPOSITORY_NAME" \
+            --image-ids "imageTag=$IMAGE_TAG" --query 'imageDetails[0].imageDigest' --output text)
+          WEB_DIGEST=$(aws ecr describe-images --repository-name "$WEB_REPOSITORY_NAME" \
+            --image-ids "imageTag=$IMAGE_TAG" --query 'imageDetails[0].imageDigest' --output text)
+          echo "api_image=$API_REPOSITORY@$API_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "web_image=$WEB_REPOSITORY@$WEB_DIGEST" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Production image digests"
+            echo "- Source: \`$IMAGE_TAG\`"
+            echo "- API: \`$API_REPOSITORY@$API_DIGEST\`"
+            echo "- Web: \`$WEB_REPOSITORY@$WEB_DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+        id: images
+
+      - name: Register release task definitions and run migration
+        id: release
+        env:
+          CLUSTER: ${{ steps.infra.outputs.cluster }}
+          API_SERVICE: ${{ steps.infra.outputs.api_service }}
+          API_FAMILY: ${{ steps.infra.outputs.api_family }}
+          WORKER_SERVICE: ${{ steps.infra.outputs.worker_service }}
+          WORKER_FAMILY: ${{ steps.infra.outputs.worker_family }}
+          WEB_SERVICE: ${{ steps.infra.outputs.web_service }}
+          WEB_FAMILY: ${{ steps.infra.outputs.web_family }}
+          MIGRATION_FAMILY: ${{ steps.infra.outputs.migration_family }}
+          API_IMAGE: ${{ steps.images.outputs.api_image }}
+          WEB_IMAGE: ${{ steps.images.outputs.web_image }}
+        run: |
+          set -euo pipefail
+
+          aws ecs describe-services --cluster "$CLUSTER" --services "$API_SERVICE" \
+            --query 'services[0].networkConfiguration' --output json > "$RUNNER_TEMP/network.json"
+          if [ "$(jq -r '.awsvpcConfiguration.subnets | length' "$RUNNER_TEMP/network.json")" -eq 0 ]; then
+            echo "::error::The API service has no private-subnet network configuration."
+            exit 1
+          fi
+
+          register_with_image() {
+            local family="$1"
+            local container="$2"
+            local image="$3"
+            local file="$4"
+            aws ecs describe-task-definition --task-definition "$family" \
+              --query taskDefinition --output json > "$RUNNER_TEMP/source-$file.json"
+            jq --arg image "$image" --arg container "$container" '
+              del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                  .compatibilities, .registeredAt, .registeredBy) |
+              (.containerDefinitions[] | select(.name == $container) | .image) = $image
+            ' "$RUNNER_TEMP/source-$file.json" > "$RUNNER_TEMP/$file.json"
+            aws ecs register-task-definition \
+              --cli-input-json "file://$RUNNER_TEMP/$file.json" \
+              --query 'taskDefinition.taskDefinitionArn' --output text
+          }
+
+          API_TASK_DEFINITION=$(register_with_image "$API_FAMILY" api "$API_IMAGE" api)
+          WORKER_TASK_DEFINITION=$(register_with_image "$WORKER_FAMILY" worker "$API_IMAGE" worker)
+          WEB_TASK_DEFINITION=$(register_with_image "$WEB_FAMILY" web "$WEB_IMAGE" web)
+
+          aws ecs describe-task-definition --task-definition "$MIGRATION_FAMILY" \
+            --query taskDefinition --output json > "$RUNNER_TEMP/source-migration.json"
+          jq --arg image "$API_IMAGE" '
+            del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                .compatibilities, .registeredAt, .registeredBy) |
+            (.containerDefinitions[] | select(.name == "migration") | .image) = $image
+          ' "$RUNNER_TEMP/source-migration.json" > "$RUNNER_TEMP/migration.json"
+          MIGRATION_TASK_DEFINITION=$(aws ecs register-task-definition \
+            --cli-input-json "file://$RUNNER_TEMP/migration.json" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+
+          MIGRATION_TASK=$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$MIGRATION_TASK_DEFINITION" \
+            --launch-type FARGATE \
+            --network-configuration "file://$RUNNER_TEMP/network.json" \
+            --query 'tasks[0].taskArn' --output text)
+          if [ -z "$MIGRATION_TASK" ] || [ "$MIGRATION_TASK" = "None" ]; then
+            echo "::error::ECS did not start the migration task."
+            exit 1
+          fi
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$MIGRATION_TASK"
+          MIGRATION_EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster "$CLUSTER" --tasks "$MIGRATION_TASK" --output json |
+            jq -r '[.tasks[0].containers[] | select(.name == "migration") | .exitCode][0] // "missing"')
+          if [ "$MIGRATION_EXIT_CODE" != "0" ]; then
+            echo "::error::Database migration failed (exit code: $MIGRATION_EXIT_CODE). ECS services were not updated."
+            exit 1
+          fi
+
+          aws ecs update-service --cluster "$CLUSTER" --service "$API_SERVICE" \
+            --task-definition "$API_TASK_DEFINITION" --no-cli-pager
+          aws ecs update-service --cluster "$CLUSTER" --service "$WORKER_SERVICE" \
+            --task-definition "$WORKER_TASK_DEFINITION" --no-cli-pager
+          aws ecs update-service --cluster "$CLUSTER" --service "$WEB_SERVICE" \
+            --task-definition "$WEB_TASK_DEFINITION" --no-cli-pager
+
+          aws ecs wait services-stable --cluster "$CLUSTER" --services \
+            "$API_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE"
+
+      - name: Verify deployed application
+        env:
+          APPLICATION_URL: ${{ steps.infra.outputs.application_url }}
+        run: |
+          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-connrefused \
+            "$APPLICATION_URL/api/backend/api/health"

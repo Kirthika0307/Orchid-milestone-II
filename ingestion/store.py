@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import case, delete, select, text
+from sqlalchemy import case, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -63,6 +63,43 @@ def start_dataset_version(session: Session) -> DatasetVersion:
     session.add(version)
     session.flush()
     return version
+
+
+def document_record_count(session: Session, document_id: int) -> int:
+    return int(
+        session.scalar(
+            select(func.count(ApprovalRecord.id)).where(
+                ApprovalRecord.source_document_id == document_id
+            )
+        )
+        or 0
+    )
+
+
+def previous_document_record_count(session: Session, document_id: int) -> int:
+    document = session.get(SourceDocument, document_id)
+    if document is None:
+        return 0
+    from ingestion.registry import logical_key
+
+    expected_key = logical_key(document.source_id, document.title or "")
+    candidates = session.scalars(
+        select(SourceDocument)
+        .where(
+            SourceDocument.source_id == document.source_id,
+            SourceDocument.id != document_id,
+            SourceDocument.status == "processed",
+        )
+        .order_by(SourceDocument.period_end.desc().nullslast(), SourceDocument.id.desc())
+    )
+    for previous in candidates:
+        if logical_key(previous.source_id, previous.title or "") == expected_key:
+            return document_record_count(session, previous.id)
+    return 0
+
+
+def record_count_is_safe(previous_count: int, extracted_count: int) -> bool:
+    return previous_count == 0 or extracted_count >= previous_count * 0.9
 
 
 def finish_dataset_version(
@@ -159,6 +196,13 @@ def upsert_records(
         }
         for name in TAG_FIELDS:
             updates[name] = case((manual, getattr(ApprovalRecord, name)), else_=stmt.excluded[name])
+        # A changed search text makes the stored vector stale: clear it so the next
+        # embedding run replaces it (task P3.1).
+        text_changed = ApprovalRecord.search_text.is_distinct_from(stmt.excluded.search_text)
+        updates["embedding"] = case((text_changed, None), else_=ApprovalRecord.embedding)
+        updates["embedding_model"] = case(
+            (text_changed, None), else_=ApprovalRecord.embedding_model
+        )
         updates["updated_at"] = text("now()")
         record_id = session.execute(
             stmt.on_conflict_do_update(index_elements=["record_key"], set_=updates).returning(

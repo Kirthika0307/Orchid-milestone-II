@@ -119,3 +119,10 @@ def test_entities_in_free_text(catalog: NameCatalog) -> None:
     assert catalog.ingredients_in_text("Which Herceptin products for breast cancer") == [1]
     assert catalog.cancer_types_in_text("drugs for breast cancer", synonyms) == ["breast"]
     assert "multiple_myeloma" in catalog.cancer_types_in_text("myeloma", synonyms)
+
+
+def test_longest_ingredient_name_wins(catalog: NameCatalog) -> None:
+    catalog.inn_ids["trastuzumab emtansine"] = 5
+    catalog.ingredient_names["trastuzumab emtansine"] = "trastuzumab emtansine"
+    assert catalog.ingredients_in_text("trastuzumab emtansine approvals") == [5]
+    assert catalog.ingredients_in_text("trastuzumab approvals") == [1]

@@ -4,9 +4,13 @@
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-dev}
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cdsco}:${POSTGRES_PASSWORD:-cdsco}@postgres:5432/${POSTGRES_DB:-cdsco}
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-  LLM_ANSWER_MODEL: ${LLM_ANSWER_MODEL:-claude-sonnet-5-5}
-  LLM_FAST_MODEL: ${LLM_FAST_MODEL:-claude-haiku-5-5}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_QUERY_MODEL: ${GROQ_QUERY_MODEL:-openai/gpt-oss-120b}
+  GROQ_ANSWER_MODEL: ${GROQ_ANSWER_MODEL:-openai/gpt-oss-120b}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+  OPS_ALERT_WEBHOOK_URL: ${OPS_ALERT_WEBHOOK_URL:-}
+  CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000"]}
 
 services:
   postgres:
@@ -24,6 +28,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
   api:
     build: .
@@ -33,17 +47,36 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - rawdata:/srv/data/raw
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
 
   worker:
     build: .
     environment: *app-env
-    # Placeholder until the pipeline (Phase 1) and its schedule (Phase 6) exist.
-    command: ["sh", "-c", "echo 'Worker placeholder: the ingestion pipeline arrives in Phase 1.' && sleep infinity"]
+    command: ["python", "-m", "ingestion.scheduler"]
     volumes:
-      - ./data:/srv/data
+      - rawdata:/srv/data/raw
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
   ui:
     # Streamlit prototype (P2.10), until the Next.js UI in Phase 5.
@@ -57,12 +90,16 @@ services:
       - api
 
   web:
-    # Placeholder page until the Next.js app (Phase 5).
-    image: nginx:1.27-alpine
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    environment:
+      API_BASE_URL: http://api:8000
     ports:
-      - "${WEB_PORT:-3000}:80"
-    volumes:
-      - ./web/public:/usr/share/nginx/html:ro
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
+  rawdata:

@@ -84,7 +84,7 @@ The system has two halves:
 | Database | PostgreSQL 16 + `pgvector` + `pg_trgm` | One store for structured filters, full-text search, trigram matching and vectors |
 | ORM and migrations | SQLAlchemy 2 + Alembic | Typed models and versioned schema |
 | Embeddings | `BAAI/bge-small-en-v1.5` (local, via `sentence-transformers`) | Small, free, good on short biomedical text; swappable |
-| LLM | Anthropic Claude via the official SDK: `claude-sonnet-5-5` for answers, `claude-haiku-5-5` for query parsing and tag fallback | Strong instruction following and structured (tool-use) output; the cheaper model for high-volume small tasks |
+| LLM | Groq via its OpenAI-compatible API; configure `GROQ_QUERY_MODEL` and `GROQ_ANSWER_MODEL` as `openai/gpt-oss-120b` or `qwen/qwen3.6-27b` | Required tool calls for query parsing; locally validated structured answers and provider-swappable client |
 | API | FastAPI + Pydantic v2 | Typed request and response schemas, async, OpenAPI docs |
 | Orchestration | Prefect (or plain cron + CLI to start) | Scheduled, retryable pipeline runs with logs |
 | Frontend | Next.js (React, TypeScript) + Tailwind + Recharts | Filter UI, result cards, timeline chart |
@@ -195,7 +195,7 @@ This is a two-stage hybrid that favours precision and stays explainable.
    - **Originator vs. biosimilar:** for each INN, the earliest approval from the originator firm (per a reference list) is the originator.
 
 2. **LLM fallback (only for records the rules cannot decide)**
-   - Records with no dictionary match but ambiguous keywords, for example "supportive care in chemotherapy" or "neutropenia", are sent to `claude-haiku-5-5` with a structured tool schema:
+   - Records with no dictionary match but ambiguous keywords, for example "supportive care in chemotherapy" or "neutropenia", are sent to the configured Groq query model with a structured tool schema:
      `{is_oncology: bool, oncology_role: "treatment"|"prevention"|"supportive"|"none", cancer_types: [...], confidence: 0–1, rationale: str}`
    - The model sees only that record's fields. Results with confidence below 0.7 go to the review queue.
    - Every tag stores `tag_method` (`rule` or `llm`) and `tag_rationale`, so tagging can be audited and evaluated.
@@ -388,7 +388,7 @@ sequenceDiagram
 
 ### 7.1 Input guardrail
 
-A lightweight classifier (rules first, then a `claude-haiku-5-5` call only if the rules are unsure) labels the intent:
+A lightweight classifier (rules first, then the configured Groq query model only if the rules are unsure) labels the intent:
 
 | Intent | Example | Handling |
 |---|---|---|
@@ -400,7 +400,7 @@ A lightweight classifier (rules first, then a `claude-haiku-5-5` call only if th
 
 ### 7.2 Query parsing (natural language → filters)
 
-`claude-haiku-5-5` is called with a single tool, `set_search_filters`, whose JSON schema mirrors the filter model. The model has to call the tool, so its output is always valid structured data:
+The configured Groq query model is called with a single required tool, `set_search_filters`, whose JSON schema mirrors the filter model:
 
 ```json
 {
@@ -437,7 +437,7 @@ For `trend` intent, a parameterised SQL aggregate is used instead (for example `
 
 ### 7.4 Grounded answer generation
 
-**Model:** `claude-sonnet-5-5`, temperature 0, bounded `max_tokens`.
+**Model:** the configured Groq answer model, bounded `max_tokens`; locally validate every structured response before display.
 
 **Prompt structure:**
 
@@ -708,7 +708,7 @@ cancer-injectables/
 │   │   ├── retriever.py
 │   │   └── trends.py
 │   ├── llm/
-│   │   ├── client.py                # provider interface + Claude implementation
+│   │   ├── client.py                # provider interface + Groq implementation
 │   │   ├── prompts/                 # versioned prompt templates
 │   │   └── answer.py
 │   └── guardrails/

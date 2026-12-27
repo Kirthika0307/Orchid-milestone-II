@@ -33,17 +33,33 @@ class Settings(BaseSettings):
     # Database (required)
     database_url: SecretStr
 
-    # LLM (optional until Phase 3). Without a key, search still works but answers are off.
-    anthropic_api_key: SecretStr | None = None
-    llm_answer_model: str = "claude-sonnet-5-5"
-    llm_fast_model: str = "claude-haiku-5-5"
+    # Groq LLM (optional). Without a key, structured search still works without AI answers.
+    groq_api_key: SecretStr | None = None
+    groq_query_model: Literal["openai/gpt-oss-120b", "qwen/qwen3.6-27b"] = "openai/gpt-oss-120b"
+    groq_answer_model: Literal["openai/gpt-oss-120b", "qwen/qwen3.6-27b"] = "openai/gpt-oss-120b"
 
-    # Embeddings (Phase 3)
+    # LLM call limits (Phase 3). Search never waits long on the parser: on a timeout it
+    # falls back to keyword search (EC-P3A-01).
+    llm_parser_timeout_s: float = Field(default=4.0, gt=0)
+    llm_answer_timeout_s: float = Field(default=45.0, gt=0)
+    llm_answer_max_tokens: int = Field(default=8000, ge=1000)
+    llm_answer_effort: Literal["low", "medium", "high"] = "low"
+    # Refusals on the answer model are retried on another model by the API (server-side
+    # fallback). Turn off for platforms that do not offer it.
+    llm_server_fallback: bool = False
+
+    # Embeddings (Phase 3). "hashing" is a dependency-free stand-in for tests and offline
+    # development only: it matches shared words, not meaning. "none" turns vectors off.
+    embedding_backend: Literal["sentence_transformers", "hashing", "none"] = "sentence_transformers"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
+    # Cosine similarity below this does not count as a match (EC-P3A-11). bge models give
+    # unrelated texts fairly high scores, so tune this on the query gold set.
+    vector_min_similarity: float = Field(default=0.75, ge=0, le=1)
 
     # Storage and configuration
     raw_storage_path: Path = Path("data/raw")
+    raw_storage_s3_bucket: str | None = None
     config_dir: Path = Path("config")
 
     # Crawler (Phase 1). The user agent is generic and carries no personal details.
@@ -59,6 +75,15 @@ class Settings(BaseSettings):
 
     # API
     cors_origins: list[str] = ["http://localhost:3000"]
+    redis_url: SecretStr | None = None
+    admin_api_key: SecretStr | None = None
+    ops_alert_webhook_url: SecretStr | None = None
+    public_rate_limit_per_minute: int = Field(default=120, ge=1)
+    search_rate_limit_per_minute: int = Field(default=30, ge=1)
+    trusted_proxy_count: int = Field(default=0, ge=0, le=10)
+    search_cache_ttl_seconds: int = Field(default=300, ge=1, le=3600)
+    llm_input_usd_per_million_tokens: float | None = Field(default=None, ge=0)
+    llm_output_usd_per_million_tokens: float | None = Field(default=None, ge=0)
 
     @field_validator("database_url")
     @classmethod
@@ -74,23 +99,30 @@ class Settings(BaseSettings):
                 url = "postgresql+psycopg://" + url[len(prefix) :]
         return SecretStr(url)
 
-    @field_validator("anthropic_api_key", mode="before")
+    @field_validator("groq_api_key", mode="before")
     @classmethod
     def _empty_key_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         return value
 
+    @field_validator("redis_url", "admin_api_key", "ops_alert_webhook_url", mode="before")
+    @classmethod
+    def _empty_operations_secret_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @property
     def llm_enabled(self) -> bool:
-        return self.anthropic_api_key is not None
+        return self.groq_api_key is not None
 
 
 def load_settings(env_file: str | None = ".env") -> Settings:
     """Load settings, raising ConfigError that names bad settings without their values."""
     try:
         # _env_file is a pydantic-settings init option that mypy does not see.
-        return Settings(_env_file=env_file)  # type: ignore[call-arg]
+        settings = Settings(_env_file=env_file)  # type: ignore[call-arg]
     except ValidationError as exc:
         names = sorted(
             {str(err["loc"][0]).upper() if err["loc"] else "<settings>" for err in exc.errors()}
@@ -101,6 +133,29 @@ def load_settings(env_file: str | None = ".env") -> Settings:
             + ", ".join(names)
             + ". Set them in the environment or in .env (see .env.example)."
         ) from None
+    if settings.app_env == "prod":
+        problems = []
+        if settings.redis_url is None:
+            problems.append("REDIS_URL")
+        if settings.ops_alert_webhook_url is None:
+            problems.append("OPS_ALERT_WEBHOOK_URL")
+        elif not settings.ops_alert_webhook_url.get_secret_value().startswith("https://"):
+            problems.append("OPS_ALERT_WEBHOOK_URL (must use HTTPS)")
+        if settings.admin_api_key is None or len(settings.admin_api_key.get_secret_value()) < 32:
+            problems.append("ADMIN_API_KEY (at least 32 characters)")
+        if "*" in settings.cors_origins:
+            problems.append("CORS_ORIGINS (wildcards are not allowed in production)")
+        if any(not origin.startswith("https://") for origin in settings.cors_origins):
+            problems.append("CORS_ORIGINS (production origins must use HTTPS)")
+        if settings.trusted_proxy_count < 1:
+            problems.append("TRUSTED_PROXY_COUNT (configure the reverse-proxy chain)")
+        if problems:
+            raise ConfigError(
+                "Missing or invalid settings for APP_ENV=prod: "
+                + ", ".join(problems)
+                + ". Set them in the environment or in .env (see .env.example)."
+            )
+    return settings
 
 
 @lru_cache(maxsize=1)

@@ -4,21 +4,25 @@ Every value reaches PostgreSQL as a bound parameter; `%`, `_` and `\\` are escap
 LIKE patterns (EC-P2-19). Within one filter, values are OR'ed; filters are AND'ed
 (EC-P2-06).
 
-Ranking, when there is query text:
-    ts_rank(search_tsv, OR-query) + word_similarity(query, product_name)
-    + 1.0 if the record's INN was named (as INN or brand) in the query or filters
-    + 0.5 if one of its cancer types was named
-    + 0.5 if the query asks for biosimilars and the record is one
+Hybrid ranking (P3.2), when there is query text:
+1. Candidates pass every filter and match the query by keyword (full-text, trigram on
+   the product name, or a named INN / cancer type) or by meaning (cosine similarity of
+   the record's embedding at or above `vector_min_similarity`, EC-P3A-11).
+2. Each candidate gets a text rank (ts_rank + word_similarity) and a vector rank
+   (distance), fused with Reciprocal Rank Fusion: 1/(60 + text_rank) + 1/(60 + vector_rank).
+3. Boosts are then added: +1.0 if the record's INN was named (as INN or brand) in the
+   query or filters, +0.5 if one of its cancer types was named, +0.5 if the query asks
+   for biosimilars and the record is one.
+`mode` = "keyword" or "vector" uses one half only, so evals can report each part.
 Ties, and queries with no text, sort by approval date (newest first) then id, so pages
-never repeat or skip records (EC-P2-01, EC-P2-23). Vector similarity and RRF are added
-in Phase 3 (P3.2).
+never repeat or skip records (EC-P2-01, EC-P2-23).
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import (
     Float,
@@ -53,6 +57,7 @@ INN_BOOST = 1.0
 CANCER_TYPE_BOOST = 0.5
 BIOSIMILAR_BOOST = 0.5
 WORD_SIMILARITY_MIN = 0.6
+RRF_K = 60
 # The category filter's own copy, so it is not confused with the join in results_statement.
 _IngredientClass = aliased(ActiveIngredient)
 BIOSIMILAR_WORDS = frozenset({"biosimilar", "biosimilars", "similar", "biologic", "biologics"})
@@ -72,6 +77,14 @@ class SearchPlan:
     query_terms: list[str] = field(default_factory=list)  # query words without stop words
     query_ingredient_ids: list[int] = field(default_factory=list)
     query_cancer_types: list[str] = field(default_factory=list)
+    # Semantic search (P3.2). Vectors are used only when all three are set.
+    query_vector: list[float] | None = None
+    embedding_model: str | None = None
+    vector_min_similarity: float = 0.6
+    mode: Literal["hybrid", "keyword", "vector"] = "hybrid"
+    # False when the parser turned the question into filters: the words then rank the
+    # records but need not match ("BMS products" -> a manufacturer filter).
+    text_required: bool = True
 
     @property
     def has_ingredient_filter(self) -> bool:
@@ -226,7 +239,8 @@ def query_condition(plan: SearchPlan) -> ColumnElement[bool] | None:
     return or_(*options)
 
 
-def score_expression(plan: SearchPlan) -> ColumnElement[float]:
+def boost_expression(plan: SearchPlan) -> ColumnElement[float]:
+    """Exact-match boosts, added after fusion (architecture.md §7.3)."""
     boosts: list[ColumnElement[float]] = []
     inn_ids = list(dict.fromkeys(plan.ingredient_ids + plan.query_ingredient_ids))
     if inn_ids:
@@ -236,33 +250,109 @@ def score_expression(plan: SearchPlan) -> ColumnElement[float]:
     types = list(dict.fromkeys(plan.filters.cancer_types + plan.query_cancer_types))
     if types:
         boosts.append(case((_cancer_type_exists(types), CANCER_TYPE_BOOST), else_=0.0))
-    if plan.has_query:
-        _, or_query = _ts_queries(plan)
-        terms = " ".join(plan.query_terms)
-        boosts.append(cast(func.ts_rank(ApprovalRecord.search_tsv, or_query), Float))
-        boosts.append(cast(func.word_similarity(terms, ApprovalRecord.product_name), Float))
-        if BIOSIMILAR_WORDS & set(plan.query_terms):
-            boosts.append(
-                case((ApprovalRecord.is_biosimilar.is_(True), BIOSIMILAR_BOOST), else_=0.0)
-            )
-    if not boosts:
+    if plan.has_query and BIOSIMILAR_WORDS & set(plan.query_terms):
+        boosts.append(case((ApprovalRecord.is_biosimilar.is_(True), BIOSIMILAR_BOOST), else_=0.0))
+    return _sum(boosts)
+
+
+def _sum(parts: list[ColumnElement[float]]) -> ColumnElement[float]:
+    if not parts:
         return cast(literal(0.0), Float)
-    total = boosts[0]
-    for boost in boosts[1:]:
-        total = total + boost
+    total = parts[0]
+    for part in parts[1:]:
+        total = total + part
     return total
 
 
-def where_clause(plan: SearchPlan, *, skip_origin: bool = False) -> list[ColumnElement[bool]]:
+def text_score_expression(plan: SearchPlan) -> ColumnElement[float]:
+    _, or_query = _ts_queries(plan)
+    terms = " ".join(plan.query_terms)
+    return cast(func.ts_rank(ApprovalRecord.search_tsv, or_query), Float) + cast(
+        func.word_similarity(terms, ApprovalRecord.product_name), Float
+    )
+
+
+def _vector_usable(plan: SearchPlan) -> bool:
+    return (
+        plan.mode != "keyword"
+        and plan.has_query
+        and plan.query_vector is not None
+        and plan.embedding_model is not None
+    )
+
+
+def _vector_hit(plan: SearchPlan) -> tuple[ColumnElement[bool], ColumnElement[float]]:
+    distance = ApprovalRecord.embedding.cosine_distance(plan.query_vector)
+    hit = and_(
+        # Vectors from another model are never compared (EC-P3A-13).
+        ApprovalRecord.embedding_model == plan.embedding_model,
+        ApprovalRecord.embedding.is_not(None),
+        # Weak matches are not matches (EC-P3A-11).
+        distance <= 1.0 - plan.vector_min_similarity,
+    )
+    return hit, distance
+
+
+def candidates(plan: SearchPlan, *, skip_origin: bool = False) -> Any:
+    """Records that pass the filters and match the query, with their part scores."""
     conditions = filter_conditions(plan, skip_origin=skip_origin)
-    text_match = query_condition(plan)
+    columns: list[Any] = [
+        ApprovalRecord.id.label("id"),
+        boost_expression(plan).label("boost"),
+    ]
+    text_match = query_condition(plan) if plan.mode != "vector" else None
+    use_vector = _vector_usable(plan)
+    matches: list[ColumnElement[bool]] = []
     if text_match is not None:
-        conditions.append(text_match)
-    return conditions
+        matches.append(text_match)
+        columns += [
+            text_match.label("text_hit"),
+            text_score_expression(plan).label("text_score"),
+        ]
+    else:
+        columns += [false().label("text_hit"), cast(literal(0.0), Float).label("text_score")]
+    if use_vector:
+        vector_hit, distance = _vector_hit(plan)
+        matches.append(vector_hit)
+        columns += [vector_hit.label("vector_hit"), distance.label("distance")]
+    else:
+        columns += [false().label("vector_hit"), cast(literal(None), Float).label("distance")]
+    if plan.has_query and plan.text_required:
+        # A query with only vector mode and no usable vectors matches nothing.
+        conditions.append(or_(*matches) if matches else false())
+    return select(*columns).where(*conditions).subquery("candidates")
+
+
+def ranked(plan: SearchPlan) -> Any:
+    """Reciprocal Rank Fusion (k = 60) of the text and vector rankings, plus boosts."""
+    c = candidates(plan)
+    text_rank = case(
+        (
+            c.c.text_hit.is_(True),
+            func.row_number().over(partition_by=c.c.text_hit, order_by=c.c.text_score.desc()),
+        ),
+        else_=None,
+    )
+    vector_rank = case(
+        (
+            c.c.vector_hit.is_(True),
+            func.row_number().over(partition_by=c.c.vector_hit, order_by=c.c.distance.asc()),
+        ),
+        else_=None,
+    )
+    rrf = func.coalesce(1.0 / (RRF_K + text_rank), 0.0) + func.coalesce(
+        1.0 / (RRF_K + vector_rank), 0.0
+    )
+    return select(
+        c.c.id,
+        c.c.text_hit,
+        c.c.vector_hit,
+        (rrf + c.c.boost).label("score"),
+    ).subquery("ranked")
 
 
 def results_statement(plan: SearchPlan, *, limit: int, offset: int) -> Select[*tuple[Any, ...]]:
-    score = score_expression(plan).label("score")
+    r = ranked(plan)
     return (
         select(
             ApprovalRecord,
@@ -271,14 +361,16 @@ def results_statement(plan: SearchPlan, *, limit: int, offset: int) -> Select[*t
             Manufacturer.canonical_name,
             SourceDocument.title,
             SourceDocument.url,
-            score,
+            r.c.score,
+            r.c.text_hit,
+            r.c.vector_hit,
         )
+        .join(r, r.c.id == ApprovalRecord.id)
         .outerjoin(ActiveIngredient, ActiveIngredient.id == ApprovalRecord.active_ingredient_id)
         .outerjoin(Manufacturer, Manufacturer.id == ApprovalRecord.manufacturer_id)
         .join(SourceDocument, SourceDocument.id == ApprovalRecord.source_document_id)
-        .where(*where_clause(plan))
         .order_by(
-            score.desc(),
+            r.c.score.desc(),
             ApprovalRecord.approval_date.desc().nulls_last(),
             ApprovalRecord.id.desc(),
         )
@@ -288,13 +380,18 @@ def results_statement(plan: SearchPlan, *, limit: int, offset: int) -> Select[*t
 
 
 def count_statement(plan: SearchPlan) -> Select[*tuple[Any, ...]]:
-    return select(func.count(ApprovalRecord.id)).where(*where_clause(plan))
+    c = candidates(plan)
+    return select(func.count()).select_from(c)
 
 
 def unknown_origin_statement(plan: SearchPlan) -> Select[*tuple[Any, ...]]:
     """Records an origin filter left out only because their origin is unknown (EC-P2-08)."""
-    return select(func.count(ApprovalRecord.id)).where(
-        *where_clause(plan, skip_origin=True), ApprovalRecord.origin == "unknown"
+    c = candidates(plan, skip_origin=True)
+    return (
+        select(func.count())
+        .select_from(c)
+        .join(ApprovalRecord, ApprovalRecord.id == c.c.id)
+        .where(ApprovalRecord.origin == "unknown")
     )
 
 
@@ -307,6 +404,7 @@ class RetrievedRecord:
     source_title: str | None
     source_url: str
     score: float
+    matched_by: list[str] = field(default_factory=list)  # "text", "vector"
     cancer_types: list[str] = field(default_factory=list)
     alerts: list[dict[str, Any]] = field(default_factory=list)
 
@@ -380,6 +478,9 @@ def retrieve(
             source_title=row.title,
             source_url=row.url,
             score=float(row.score or 0.0),
+            matched_by=[
+                name for name, hit in (("text", row.text_hit), ("vector", row.vector_hit)) if hit
+            ],
         )
         for row in rows
     ]

@@ -15,6 +15,9 @@ _STOP_WORDS_TEXT = """
     a an and any are all available be by can cdsco do does drug drugs for from give has
     have how i in india indian is it list me medicine medicines of on or please product
     products show tell the there what which with approved approval approvals find get
+    injectable injectables much many often given should take taking dose dosage doses
+    best better recommend suggest side effect effects work works compare vs versus trend
+    per year years change changed number count
     """
 STOP_WORDS = frozenset(_STOP_WORDS_TEXT.split())
 

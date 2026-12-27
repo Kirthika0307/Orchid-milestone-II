@@ -56,6 +56,7 @@ class RegisteredDocument:
     id: int
     is_new: bool
     superseded: bool
+    status: str
 
 
 def register_document(
@@ -66,12 +67,15 @@ def register_document(
     title: str,
     sha256: str,
     byte_size: int,
-    storage_path: Path,
+    storage_path: str | Path,
 ) -> RegisteredDocument:
     existing = session.scalar(select(SourceDocument).where(SourceDocument.sha256 == sha256))
     if existing is not None:
         return RegisteredDocument(
-            existing.id, is_new=False, superseded=existing.superseded_by is not None
+            existing.id,
+            is_new=False,
+            superseded=existing.superseded_by is not None,
+            status=existing.status,
         )
 
     period = parse_period(title)
@@ -104,4 +108,6 @@ def register_document(
         for version in versions:
             version.superseded_by = None if version.id == newest.id else newest.id
         session.flush()
-    return RegisteredDocument(doc.id, is_new=True, superseded=doc.superseded_by is not None)
+    return RegisteredDocument(
+        doc.id, is_new=True, superseded=doc.superseded_by is not None, status=doc.status
+    )

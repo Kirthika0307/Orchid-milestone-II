@@ -14,7 +14,7 @@ UNREACHABLE_URL = "postgresql+psycopg://user:pw@127.0.0.1:1/none"
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_URL)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     return TestClient(create_app())
 
 

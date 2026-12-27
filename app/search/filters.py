@@ -116,3 +116,6 @@ class SearchRequest(BaseModel):
     filters: SearchFilters = Field(default_factory=SearchFilters)
     page: int = Field(default=1, ge=1, le=1000)
     page_size: int = Field(default=20, ge=1, le=50)
+    # Phase 3: parse the question and write a grounded answer. False returns the
+    # structured results only, so a UI can show them before the answer is ready.
+    include_answer: bool = True

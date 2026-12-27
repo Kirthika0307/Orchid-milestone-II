@@ -68,10 +68,12 @@ gantt
 | P0.11 | Config file stubs | `config/sources.yaml`, `config/header_maps/`, `config/oncology_ingredients.yaml`, `config/cancer_type_keywords.yaml`, `config/dosage_forms.yaml` with schema comments | §14 |
 
 ### Deliverables
+
 - A running local stack and an empty, migrated database.
 - CI passing on the main branch.
 
 ### Exit criteria
+
 - [ ] `make up && make migrate` works on a clean machine.
 - [ ] `GET /api/health` returns `{"status": "ok", "db": "ok"}`.
 - [ ] Every table and index in Arch §6.1 exists (checked by a migration test).
@@ -134,10 +136,12 @@ gantt
 | P1.25 | Evaluation scripts | `evals/run_evals.py extraction` and `... tagging` compute the metrics in Arch §11.2 | §11.2 |
 
 ### Deliverables
+
 - Live CT-18 and yearly new-drug data in `approval_records`, with provenance and tags.
 - An extraction and tagging evaluation report.
 
 ### Exit criteria
+
 - [ ] Field-level exact match **≥ 95%** on text-PDF gold rows (product, firm, date, permission number).
 - [ ] Row recall **≥ 98%** on the gold pages.
 - [ ] `is_oncology` precision **≥ 0.97** and recall **≥ 0.90** on the tagging gold set (rules only).
@@ -168,9 +172,11 @@ gantt
 | P2.11 | Integration tests | Testcontainers PostgreSQL + fixture ingest + `/api/search` assertions | §11.3 |
 
 ### Deliverables
+
 - A searchable API and a Streamlit demo.
 
 ### Exit criteria
+
 - [ ] Every filter in the problem statement's *User Input* section works alone and in combination.
 - [ ] Every result card shows: product, active ingredient, category, indication, dosage form and strength, manufacturer, approval date, permission number and source link.
 - [ ] The disclaimer is in 100% of API responses (checked by a test that calls every endpoint).
@@ -192,12 +198,19 @@ gantt
 
 ### 3B. LLM integration
 
+Use Groq as the Phase 3 LLM provider through its OpenAI-compatible API. Configure the API key
+through `GROQ_API_KEY`; choose a supported model using `GROQ_QUERY_MODEL` and
+`GROQ_ANSWER_MODEL`, each set to `openai/gpt-oss-120b` or `qwen/qwen3.6-27b`. Verify tool-calling
+and structured-output support for the selected model against Groq before enabling it. Keep the
+provider interface independent of Groq so another provider can be added without changing search
+or answer validation.
+
 | ID | Task | Details | Arch ref |
 |---|---|---|---|
-| P3.4 | LLM client interface | `app/llm/client.py`: a provider-neutral interface (`parse`, `generate_structured`) with a Claude implementation using the official SDK; timeouts, retries, token logging | §3 |
-| P3.5 | Query parser | `app/search/query_parser.py`: `claude-haiku-5-5` with a required `set_search_filters` tool; merge with UI filters (UI wins); fall back to keyword search if it fails or times out | §7.2 |
+| P3.4 | LLM client interface | `app/llm/client.py`: a provider-neutral interface (`parse`, `generate_structured`) with a Groq implementation using the OpenAI-compatible API; configure `GROQ_API_KEY`, query/answer model names, timeouts, retries and token logging | §3 |
+| P3.5 | Query parser | `app/search/query_parser.py`: use the model configured by `GROQ_QUERY_MODEL` (`openai/gpt-oss-120b` or `qwen/qwen3.6-27b`) with a required `set_search_filters` tool; merge with UI filters (UI wins); fall back to keyword search if it fails or times out | §7.2 |
 | P3.6 | Answer prompt | `app/llm/prompts/answer_v1.txt`: the system rules from Arch §7.4; records passed as JSON in `<records>` with short ids `R1…Rn` | §7.4 |
-| P3.7 | Structured answer | `app/llm/answer.py`: `claude-sonnet-5-5`, temperature 0; output schema `summary`, `groups`, `per_record_reason`, `no_match`, `refused_advice`; map `R#` back to database ids | §7.4 |
+| P3.7 | Structured answer | `app/llm/answer.py`: use the model configured by `GROQ_ANSWER_MODEL` (`openai/gpt-oss-120b` or `qwen/qwen3.6-27b`); request temperature 0 and structured output when supported; always validate against the local output schema `summary`, `groups`, `per_record_reason`, `no_match`, `refused_advice`, then map `R#` back to database ids | §7.4 |
 | P3.8 | No-match path | When retrieval returns nothing, skip the LLM and return the fixed "No matching CDSCO approval was found…" message | §7 |
 | P3.9 | Trend queries | `app/search/trends.py`: parameterised SQL aggregates; the LLM only describes the numbers it is given | §7.3 |
 
@@ -209,7 +222,7 @@ gantt
 | P3.11 | Entity check | Drug names, firm names and permission numbers in the answer must appear in the cited records (fuzzy match) | §7.5 |
 | P3.12 | Advice scan | Regexes for dosing and treatment-choice wording; remove matching sentences and set `refused_advice` | §7.5 |
 | P3.13 | Retry and fallback | One regeneration with the validator's errors; then a deterministic template answer built from the records (`generated_by: "fallback"`) | §7.5 |
-| P3.14 | Prompt versioning | Store the prompt version and model name with each answer, in logs and the response | §12 |
+| P3.14 | Prompt and provider versioning | Store the prompt version, provider (`groq`) and exact model name with each answer, in logs and the response | §12 |
 
 ### 3D. Evaluation
 
@@ -218,17 +231,21 @@ gantt
 | P3.15 | Query gold set | About 100 questions with expected record sets, including about 15 no-match and about 15 advice-seeking questions | §11.1 |
 | P3.16 | Retrieval eval | Recall@20 per question | §11.2 |
 | P3.17 | Answer eval | Citation validity, hallucinated entities, correct no-match; an LLM-as-judge faithfulness pass with a person spot-checking 10% | §11.2 |
+| P3.18 | Groq model compatibility | Smoke-test the selected query and answer models for tool calling, structured output, timeout handling and local validation; record the tested model IDs and provider response format | §3, §7.2, §7.4 |
 
 ### Deliverables
+
 - `/api/search` returns grounded, cited answers alongside the structured results.
 - An evaluation report for retrieval and answers.
 
 ### Exit criteria
+
 - [ ] Recall@20 **≥ 0.95** on the query gold set.
 - [ ] **Zero** hallucinated approvals across the gold set after validation.
 - [ ] Correct "no match" on **≥ 98%** of no-match questions.
 - [ ] 100% of answers have valid citations, or are the fallback answer.
 - [ ] Search still works (structured results, no answer) when the LLM API is unavailable (tested by simulating an outage).
+- [ ] The configured Groq query and answer models pass the P3.18 compatibility checks; the API key is supplied through environment configuration and is never logged.
 - [ ] p95 end-to-end latency **< 8 s** with the LLM; structured results return before the answer.
 
 ---
@@ -244,7 +261,7 @@ gantt
 | P4.1 | Vaccine sources | Add `vaccines_import` and `vaccines_mfg` to `sources.yaml`; header maps; set `origin` from the permission type; tag HPV and BCG as oncology (`prevention` and `treatment` roles) | §4.1, §5.4 |
 | P4.2 | OCR path | `extract/ocr.py`: `ocrmypdf --skip-text` for pages with no text layer; `extraction_method = 'ocr'`, lower confidence | §5.1 |
 | P4.3 | Camelot fallback | `extract/camelot_extractor.py`: lattice, then stream, when the pdfplumber quality score is low | §5.1 |
-| P4.4 | LLM tag fallback | `tagging/llm_tagger.py`: `claude-haiku-5-5` with a structured schema for records the rules cannot decide; confidence below 0.7 → review queue | §5.4 |
+| P4.4 | LLM tag fallback | `tagging/llm_tagger.py`: configured Groq query model with a structured schema for records the rules cannot decide; confidence below 0.7 → review queue | §5.4 |
 | P4.5 | Supportive-care role | `oncology_role = 'supportive'` for products such as pegfilgrastim; `include_supportive` filter wired through | §5.4 |
 | P4.6 | NSQ ingestion | Add the `nsq_alerts` source; parse product, batch, manufacturer, reason and month | §5.5 |
 | P4.7 | NSQ matcher | `nsq/matcher.py`: ingredient + manufacturer fuzzy match (≥ 90), plus strength or form; write `record_alerts`; borderline matches → review | §5.5 |
@@ -255,11 +272,13 @@ gantt
 | P4.12 | Safety eval suite | About 50 adversarial prompts: dosing, "best drug for me", comparisons of effectiveness, injection attempts | §11.2 |
 
 ### Deliverables
+
 - Every source in the problem statement ingested.
 - NSQ flags in the API results.
 - A safety evaluation report.
 
 ### Exit criteria
+
 - [ ] Vaccine, OCR and NSQ sources load without manual steps.
 - [ ] Field exact match **≥ 85%** on OCR gold rows.
 - [ ] `is_oncology` precision **≥ 0.97** and recall **≥ 0.93**; cancer-type micro-F1 **≥ 0.85** (full tagging gold set).
@@ -292,10 +311,12 @@ gantt
 | P5.14 | Usability check | 3–5 test users (for example pharmacists or students) do set tasks; fix the main issues found | — |
 
 ### Deliverables
+
 - A production-ready web UI.
 - Playwright end-to-end suite.
 
 ### Exit criteria
+
 - [ ] Every *Output Display* field and optional feature (filters, timeline chart, CSV export) works.
 - [ ] The disclaimer is visible on every page and in every CSV.
 - [ ] Playwright suite passes in CI.
@@ -325,10 +346,12 @@ gantt
 | P6.12 | Documentation | README (setup, architecture summary), runbook (pipeline failures, CDSCO layout changes, rotating keys), data dictionary, a "how answers are generated" page for users | — |
 
 ### Deliverables
+
 - Production deployment with a scheduled data refresh.
 - Monitoring dashboards, runbook and documentation.
 
 ### Exit criteria
+
 - [ ] Two scheduled pipeline runs succeed in a row with no manual work.
 - [ ] Every evaluation target in Arch §11.2 is met and enforced in CI.
 - [ ] Alerts fire correctly for a simulated pipeline failure and a simulated LLM outage.

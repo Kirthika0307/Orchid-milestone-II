@@ -24,6 +24,14 @@ api = [
     "uvicorn[standard]>=0.30",
     # Name resolution for search (P2.4).
     "rapidfuzz>=3.9",
+    # Query parsing and grounded answers through Groq (Phase 3).
+    "groq>=0.31",
+    "redis>=5.0",
+]
+# Local embedding model for semantic search (P3.1). Large (PyTorch); without it search
+# runs on structured filters and full-text only.
+embeddings = [
+    "sentence-transformers>=3.0",
 ]
 # Streamlit prototype UI (P2.10). Replaced by the Next.js UI in Phase 5.
 ui = [
@@ -32,10 +40,14 @@ ui = [
 ]
 # Phase 1 libraries. Camelot, OCR and embedding libraries are added in Phases 3-4.
 ingestion = [
+    "apscheduler>=3.10,<4",
+    "boto3>=1.35",
     "httpx>=0.27",
     "selectolax>=0.3.21",
     "pdfplumber>=0.11",
     "rapidfuzz>=3.9",
+    "camelot-py>=1.0",
+    "ocrmypdf>=16.0",
 ]
 dev = [
     "pytest>=8.2",
@@ -74,7 +86,15 @@ no_implicit_optional = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["pgvector.*", "streamlit.*", "testcontainers.*"]
+module = [
+    "apscheduler.*",
+    "pgvector.*",
+    "streamlit.*",
+    "testcontainers.*",
+    "sentence_transformers.*",
+    "boto3.*",
+    "botocore.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

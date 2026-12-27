@@ -8,6 +8,7 @@ Set API_BASE_URL if the API is not on http://localhost:8000.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import httpx
@@ -124,6 +125,32 @@ def result_card(index: int, result: dict[str, Any]) -> None:
         )
 
 
+def _linked(text: str, citations: dict[str, Any], links: dict[int, str]) -> str:
+    """Turn [R3] into a link to the record's source page."""
+
+    def link(match: re.Match[str]) -> str:
+        label = match.group(1)
+        record = citations.get(label) or {}
+        url = links.get(record.get("record_id", -1))
+        return f"[[{label}]]({url})" if url else f"[{label}]"
+
+    return re.sub(r"\[(R\d+)\]", link, text)
+
+
+def answer_box(answer: dict[str, Any], results: list[dict[str, Any]]) -> None:
+    links = {r["id"]: r["source"]["link"] for r in results}
+    citations = answer.get("citations") or {}
+    with st.container(border=True):
+        if answer.get("generated_by") == "fallback":
+            st.caption("Summary generated from records")
+        st.markdown(_linked(answer["summary"], citations, links))
+        for group in answer.get("groups") or []:
+            st.markdown(f"**{group['title']}** — {_linked(group['explanation'], citations, links)}")
+        shown, total = answer.get("shown"), answer.get("total_matches")
+        if shown and total and shown < total:
+            st.caption(f"The summary covers {shown} of {total} matching records.")
+
+
 def main() -> None:
     st.set_page_config(page_title="CDSCO Oncology Approvals (prototype)", layout="wide")
     st.title("CDSCO oncology approvals")
@@ -164,6 +191,8 @@ def main() -> None:
     disclaimer.info(f"{body['disclaimer']} {body.get('notice', '')}")
     for notice in body.get("notices", []):
         st.caption(f"ℹ️ {notice}")
+    if body.get("answer") and not body.get("no_match"):
+        answer_box(body["answer"], body["results"])
     if body.get("no_match"):
         st.warning(body["no_match"]["message"])
         for hint in body["no_match"].get("suggestions", []):

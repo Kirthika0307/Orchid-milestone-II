@@ -33,7 +33,7 @@ def test_oncology_only_and_supportive_excluded_by_default() -> None:
     assert "approval_records.is_oncology IS true" in sql
     assert "oncology_role IS DISTINCT FROM" in sql
     # Newest first, then id: a stable order for paging (EC-P2-01, EC-P2-23).
-    assert "ORDER BY score DESC, approval_records.approval_date DESC NULLS LAST" in sql
+    assert "ORDER BY ranked.score DESC, approval_records.approval_date DESC NULLS LAST" in sql
     assert "LIMIT" in sql and "OFFSET" in sql
 
 
@@ -119,7 +119,7 @@ def test_query_terms_add_text_match_and_rank() -> None:
     assert "<%%" in sql  # trigram word similarity on product names
     assert "ts_rank" in sql
     count_sql = str(count_statement(plan).compile(dialect=postgresql.dialect()))
-    assert "count(approval_records.id)" in count_sql
+    assert "count(*)" in count_sql and "AS candidates" in count_sql
 
 
 def _record(**kwargs: Any) -> RetrievedRecord:
@@ -184,3 +184,44 @@ def test_serialised_card_has_every_required_field_and_page_link() -> None:
     assert required <= card.keys()
     assert card["source"]["link"] == "https://cdsco.gov.in/x.pdf#page=14"
     assert card["approval_date"] == "2023-05-12"
+
+
+VECTOR = [0.0] * 383 + [1.0]
+
+
+def _hybrid(mode: str = "hybrid") -> SearchPlan:
+    return SearchPlan(
+        filters=SearchFilters(),
+        query_text="breast cancer antibody",
+        query_terms=["breast", "cancer", "antibody"],
+        query_vector=VECTOR,
+        embedding_model="hashing-v1",
+        vector_min_similarity=0.6,
+        mode=mode,  # type: ignore[arg-type]
+    )
+
+
+def test_hybrid_fuses_text_and_vector_ranks() -> None:
+    # P3.2: RRF with k = 60, then boosts.
+    sql, params = compiled(_hybrid())
+    assert "row_number() OVER (PARTITION BY candidates.text_hit" in sql
+    assert "row_number() OVER (PARTITION BY candidates.vector_hit" in sql
+    assert "<=>" in sql  # cosine distance
+    assert 60 in params.values()
+    # Only vectors from the configured model, and only above the similarity floor.
+    assert "hashing-v1" in params.values()
+    assert any(abs(v - 0.4) < 1e-9 for v in params.values() if isinstance(v, float))
+
+
+def test_keyword_and_vector_modes_use_one_half_only() -> None:
+    keyword, _ = compiled(_hybrid("keyword"))
+    assert "<=>" not in keyword and "search_tsv @@" in keyword
+    vector, _ = compiled(_hybrid("vector"))
+    assert "<=>" in vector and "search_tsv @@" not in vector
+
+
+def test_no_vector_without_query_vector() -> None:
+    plan = _hybrid()
+    plan.query_vector = None
+    sql, _ = compiled(plan)
+    assert "<=>" not in sql  # EC-P3A-12: keyword search still works

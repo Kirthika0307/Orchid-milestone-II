@@ -1,0 +1,8 @@
+# Generic header map for CDSCO vaccine import/manufacturing lists (task P4.1).
+serial_number: ["s. no", "s.no", "sl. no", "sr. no"]
+product_name: ["name of vaccine", "name of the vaccine", "product name", "name of drug"]
+firm_name: ["name of manufacturer", "manufacturer", "firm name", "name of firm", "applicant"]
+indication: ["indication", "indications", "proposed indication", "use"]
+dosage_form_and_strength: ["dosage form", "strength", "dose", "dosage form & strength"]
+approval_date: ["date of permission", "date of approval", "approval date"]
+permission_number: ["permission no", "permission number", "license no", "cdsco reference no"]

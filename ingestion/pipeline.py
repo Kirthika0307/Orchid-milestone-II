@@ -22,6 +22,7 @@ import hashlib
 import json
 import logging
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -103,6 +104,30 @@ def process_document(
 ) -> DocumentOutput:
     out = DocumentOutput(doc)
     extraction = extract_pdf(doc.path, header_map)
+    if extraction.pages_without_text:
+        from tempfile import TemporaryDirectory
+
+        from ingestion.extract.ocr import ocr_pdf
+
+        with TemporaryDirectory(prefix="cdsco-ocr-") as tmp:
+            ocr_result = ocr_pdf(doc.path, Path(tmp) / "ocr.pdf")
+            if ocr_result.used_ocr:
+                extraction = extract_pdf(ocr_result.path, header_map)
+                for table in extraction.tables:
+                    table.method = "ocr"
+                    table.quality = min(table.quality, 0.79)
+    low_quality = [table for table in extraction.tables if table.quality < 0.6]
+    if low_quality:
+        try:
+            from ingestion.extract.camelot_extractor import extract_pdf as camelot_pdf
+
+            fallback = camelot_pdf(doc.path)
+            if fallback:
+                extraction.tables = [
+                    table for table in extraction.tables if table.quality >= 0.6
+                ] + fallback
+        except Exception as exc:
+            logger.warning("Camelot fallback unavailable for %s: %s", doc.title, exc)
     out.page_count = extraction.page_count
     for page in extraction.pages_without_text:
         out.review.append(
@@ -245,8 +270,18 @@ def run_dry(
         for source in sources:
             try:
                 header_map = load_header_map(config_dir, source.source_id)
+                stage_started = time.perf_counter()
                 documents = discover(
                     source, offline=offline, fixtures_dir=fixtures_dir, storage_dir=storage_dir
+                )
+                logger.info(
+                    "Ingestion stage completed",
+                    extra={
+                        "event": "ingestion_stage_completed",
+                        "stage": "discover",
+                        "source_id": source.source_id,
+                        "duration_ms": round((time.perf_counter() - stage_started) * 1000, 2),
+                    },
                 )
                 for doc in documents:
                     output = process_document(doc, source, header_map, ctx)
@@ -292,6 +327,7 @@ def run_database(
 
     from app.core.db import get_engine
     from ingestion import store
+    from ingestion.archive import archive_document
     from ingestion.registry import register_document
 
     sources = _selected_sources(config_dir, source_ids)
@@ -314,27 +350,64 @@ def run_database(
                     documents = discover(
                         source, offline=offline, fixtures_dir=fixtures_dir, storage_dir=storage_dir
                     )
+                    from app.core.config import get_settings
+
+                    archive_bucket = get_settings().raw_storage_s3_bucket
                 except Exception as exc:
                     logger.exception("Source %s failed during discovery", source.source_id)
                     summary.failed_sources[source.source_id] = f"{type(exc).__name__}: {exc}"
                     continue
                 for doc in documents:
-                    registered = register_document(
-                        session,
-                        source_id=doc.source_id,
-                        url=doc.url,
-                        title=doc.title,
-                        sha256=doc.sha256,
-                        byte_size=doc.byte_size,
-                        storage_path=doc.path,
-                    )
-                    session.commit()
+                    try:
+                        storage_path = archive_document(
+                            doc.path, doc.source_id, doc.sha256, archive_bucket
+                        )
+                        registered = register_document(
+                            session,
+                            source_id=doc.source_id,
+                            url=doc.url,
+                            title=doc.title,
+                            sha256=doc.sha256,
+                            byte_size=doc.byte_size,
+                            storage_path=storage_path,
+                        )
+                        session.commit()
+                    except Exception as exc:
+                        session.rollback()
+                        logger.exception("Document %s could not be archived or registered", doc.url)
+                        summary.failed_sources[source.source_id] = f"{type(exc).__name__}: {exc}"
+                        continue
                     hashes.append(doc.sha256)
-                    if not registered.is_new and not reprocess:
+                    if registered.status == "processed" and not reprocess:
                         summary.documents_skipped += 1
                         continue
                     try:
+                        stage_started = time.perf_counter()
                         output = process_document(doc, source, header_map, ctx)
+                        logger.info(
+                            "Ingestion stage completed",
+                            extra={
+                                "event": "ingestion_stage_completed",
+                                "stage": "extract_normalise_tag",
+                                "source_id": source.source_id,
+                                "document_id": registered.id,
+                                "duration_ms": round(
+                                    (time.perf_counter() - stage_started) * 1000, 2
+                                ),
+                            },
+                        )
+                        previous_count = store.document_record_count(session, registered.id)
+                        if not previous_count:
+                            previous_count = store.previous_document_record_count(
+                                session, registered.id
+                            )
+                        if not store.record_count_is_safe(previous_count, len(output.records)):
+                            raise PipelineError(
+                                f"Record-count check rejected {doc.title}: "
+                                f"{previous_count} existing records, "
+                                f"{len(output.records)} extracted"
+                            )
+                        persistence_started = time.perf_counter()
                         manufacturer_ids = store.ensure_manufacturers(session, output.records)
                         store.upsert_records(
                             session, registered.id, output.records, ingredient_ids, manufacturer_ids
@@ -345,6 +418,18 @@ def run_database(
                             )
                         store.set_document_status(session, registered.id, "processed")
                         session.commit()  # one transaction per document
+                        logger.info(
+                            "Ingestion stage completed",
+                            extra={
+                                "event": "ingestion_stage_completed",
+                                "stage": "persist",
+                                "source_id": source.source_id,
+                                "document_id": registered.id,
+                                "duration_ms": round(
+                                    (time.perf_counter() - persistence_started) * 1000, 2
+                                ),
+                            },
+                        )
                         summary.documents += 1
                         summary.records += len(output.records)
                         summary.review_items += len(output.review)
@@ -355,7 +440,7 @@ def run_database(
                         session.commit()
                         summary.failed_sources[source.source_id] = f"{type(exc).__name__}: {exc}"
 
-            ok = len(summary.failed_sources) < len(sources)
+            ok = bool(sources) and not summary.failed_sources
             notes = "; ".join(f"{k}: {v}" for k, v in summary.failed_sources.items())
             store.finish_dataset_version(
                 session, version, ok=ok, hashes=hashes, counts=summary.as_dict(), notes=notes
@@ -365,6 +450,39 @@ def run_database(
             store.release_lock(session)
             session.commit()
     return summary
+
+
+def _embed_after_load() -> int | str:
+    """Embed new and changed records. A failure here never fails the run (EC-P3A-12)."""
+    from sqlalchemy.orm import Session
+
+    from app.core.config import get_settings
+    from app.core.db import get_engine
+    from ingestion.embeddings import EmbeddingUnavailable, embed_records, load_embedder
+
+    settings = get_settings()
+    started = time.perf_counter()
+    try:
+        embedder = load_embedder(
+            settings.embedding_backend, settings.embedding_model, settings.embedding_dim
+        )
+        with Session(bind=get_engine()) as session:
+            count = embed_records(session, embedder)
+        logger.info(
+            "Ingestion stage completed",
+            extra={
+                "event": "ingestion_stage_completed",
+                "stage": "embed",
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            },
+        )
+        return count
+    except EmbeddingUnavailable as exc:
+        logger.warning("Records not embedded: %s", exc)
+        return f"skipped: {exc}"
+    except Exception as exc:
+        logger.exception("Embedding failed; records stay searchable by keyword")
+        return f"failed: {type(exc).__name__}"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -385,6 +503,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--reprocess", action="store_true", help="Process already-registered documents again."
+    )
+    parser.add_argument(
+        "--no-embed",
+        action="store_true",
+        help="Skip embedding new and changed records after loading them.",
     )
     parser.add_argument("--config-dir", type=Path, default=Path("config"))
     parser.add_argument("--fixtures-dir", type=Path, default=Path("tests/fixtures/pdfs"))
@@ -411,7 +534,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(summary.as_dict(), indent=2))
+    result = summary.as_dict()
+    if not args.dry_run and not args.no_embed:
+        result["embedded"] = _embed_after_load()
+    print(json.dumps(result, indent=2))
     return 1 if summary.failed_sources else 0
 
 

@@ -20,12 +20,14 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
 from app.core import db
 from app.core.config import get_settings
 from app.guardrails.disclaimer import DISCLAIMER
 from app.main import create_app
 from app.search import resolve
+from ingestion.embeddings import HashingEmbedder, embed_records
 from ingestion.pipeline import run_database
 from tests.unit.test_pipeline import write_fixture
 
@@ -60,9 +62,11 @@ def database_url() -> Iterator[str]:
 
 @pytest.fixture(scope="module")
 def client(database_url: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
-    saved = {k: os.environ.get(k) for k in ("DATABASE_URL", "APP_ENV_FILE")}
+    saved = {k: os.environ.get(k) for k in ("DATABASE_URL", "APP_ENV_FILE", "EMBEDDING_BACKEND")}
     os.environ["DATABASE_URL"] = database_url
     os.environ["APP_ENV_FILE"] = ""
+    # Dependency-free vectors, so the hybrid (pgvector) path runs in CI.
+    os.environ["EMBEDDING_BACKEND"] = "hashing"
     get_settings.cache_clear()
     db.get_engine.cache_clear()
     db._session_factory.cache_clear()
@@ -89,6 +93,8 @@ def client(database_url: str, tmp_path_factory: pytest.TempPathFactory) -> Itera
         today=date(2026, 12, 20),
     ).as_dict()
     assert summary["records"] == 4, summary
+    with Session(bind=db.get_engine()) as session:
+        assert embed_records(session, HashingEmbedder()) == 4
 
     with TestClient(create_app()) as test_client:
         yield test_client
@@ -306,10 +312,39 @@ def test_every_endpoint_carries_the_disclaimer(client: TestClient) -> None:
         client.get("/api/records/abc"),
         client.get("/api/facets"),
         client.get("/api/sources"),
+        client.get("/api/export.csv"),
     ]
     for response in responses:
         assert response.headers["X-Disclaimer"] == DISCLAIMER, response.request.url
-        assert response.json()["disclaimer"] == DISCLAIMER, response.request.url
+        if response.headers.get("content-type", "").startswith("application/json"):
+            assert response.json()["disclaimer"] == DISCLAIMER, response.request.url
+
+
+def test_csv_export_has_disclaimer_required_fields_and_filters(client: TestClient) -> None:
+    response = client.get(
+        "/api/export.csv",
+        params=[
+            ("active_ingredients", "trastuzumab"),
+            ("approval_year_min", "2020"),
+            ("approval_year_max", "2023"),
+        ],
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert response.headers["X-Disclaimer"] == DISCLAIMER
+    rows = response.text.splitlines()
+    assert rows[0] == f"Disclaimer,{DISCLAIMER}"
+    assert "Product name" in rows[3]
+    assert "Trastuzumab Injection" in response.text
+    assert "Bevacizumab Injection" not in response.text
+
+
+def test_trends_include_category_stacks(client: TestClient) -> None:
+    response = client.get("/api/trends")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["by_year_category"]
+    assert sum(row["count"] for row in body["by_year_category"]) == 3
 
 
 def test_search_latency(client: TestClient) -> None:

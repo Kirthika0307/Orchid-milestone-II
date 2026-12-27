@@ -34,7 +34,10 @@ def test_only_phase_1_sources_are_enabled() -> None:
         assert source["enabled"] == (source["phase"] == "P1"), source["source_id"]
 
 
-@pytest.mark.parametrize("name", ["ct18_rdna.yaml", "new_drugs_yearly.yaml"])
+@pytest.mark.parametrize(
+    "name",
+    ["ct18_rdna.yaml", "new_drugs_yearly.yaml", "vaccines.yaml"],
+)
 def test_header_maps_have_no_duplicate_variants(name: str) -> None:
     header_map = _load(f"header_maps/{name}")
     for field in ("product_name", "firm_name", "approval_date", "permission_number"):
