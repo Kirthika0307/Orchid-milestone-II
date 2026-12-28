@@ -12,6 +12,7 @@ COPY app ./app
 COPY ingestion ./ingestion
 COPY migrations ./migrations
 COPY config ./config
+COPY scripts/start_render.sh ./scripts/start_render.sh
 
 RUN pip install ".[api,ingestion,ui]"
 

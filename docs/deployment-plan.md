@@ -3,12 +3,32 @@
 This plan covers deployment of the current Next.js OMII frontend and the FastAPI backend,
 including PostgreSQL/pgvector, Redis, scheduled ingestion, raw-document storage, HTTPS,
 monitoring, and release verification. The target is AWS `ap-south-1`, using the Terraform
-scaffold in [infra/aws/](../infra/aws/). The CloudFront-generated hostname is the default until a
+scaffold in [infra/aws/](../infra/aws/). The Render test configuration is documented below.
+The CloudFront-generated hostname is the default until a
 valid fully qualified custom domain and certificate are supplied.
 
 This is a rollout plan, not evidence of a deployment. The AWS Terraform has not been applied, and
 production readiness criteria remain open in the [implementation plan](implementation-plan.md)
 and [operations runbook](runbook.md).
+
+## Render backend smoke deployment
+
+The root [render.yaml](../render.yaml) describes a **temporary free test deployment** of the API
+in Singapore, with Render Postgres and Key Value. It is not production: free web services spin
+down when idle, and free Postgres expires 30 days after creation. The API starts with a single
+instance and runs Alembic migrations at startup; do not scale it or put production data there.
+
+To deploy it, open the Render Dashboard, create a Blueprint from the GitHub repository's `main`
+branch, and provide the prompted `GROQ_API_KEY` and HTTPS `OPS_ALERT_WEBHOOK_URL` values. Use a
+newly rotated Groq key; never add either secret to `render.yaml` or GitHub. Render generates the
+`ADMIN_API_KEY`, and the Blueprint references the internal database and Redis-compatible
+connection URLs. After the deploy succeeds, verify `/api/health` and `/openapi.json`.
+
+This smoke setup intentionally does not deploy the ingestion worker or S3 archiving. The Phase 6
+data-publish safeguards and staging acceptance still block production use. To make this a
+persistent production deployment, choose paid Render plans, move migrations to `preDeployCommand`,
+configure an approved frontend CORS origin and alert receiver, and complete the data recovery and
+safety acceptance gates before importing real data.
 
 ## Deployment scope and topology
 

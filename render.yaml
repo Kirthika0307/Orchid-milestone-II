@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: omii-api
+    runtime: docker
+    region: singapore
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh ./scripts/start_render.sh
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: prod
+      - key: APP_ENV_FILE
+        value: ""
+      - key: PORT
+        value: "10000"
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: CORS_ORIGINS
+        value: "[]"
+      - key: GROQ_QUERY_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_ANSWER_MODEL
+        value: openai/gpt-oss-120b
+      - key: DATABASE_URL
+        fromDatabase:
+          name: omii-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: omii-cache
+          type: keyvalue
+          property: connectionString
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPS_ALERT_WEBHOOK_URL
+        sync: false
+
+  - type: keyvalue
+    name: omii-cache
+    region: singapore
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: omii-db
+    region: singapore
+    plan: free
+    databaseName: omii
+    user: omii
+    ipAllowList: []
