@@ -151,3 +151,41 @@ def test_no_client_means_parser_off(catalog: NameCatalog) -> None:
         today=TODAY,
     )
     assert outcome.parser == "off" and outcome.intent == "medical_advice"
+
+
+def test_guessed_category_is_dropped_when_a_drug_is_named(catalog: NameCatalog) -> None:
+    # A model-added category on top of a named drug hid every record with no category.
+    outcome, _ = run(
+        "trastuzumab",
+        ParsedQuery(
+            intent="lookup",
+            active_ingredients=["trastuzumab"],
+            product_categories=["monoclonal_antibody"],
+        ),
+        catalog,
+    )
+    assert outcome.filters.active_ingredients == ["trastuzumab"]
+    assert outcome.filters.product_categories == []
+    assert "product_category=monoclonal_antibody" in outcome.dropped
+
+
+def test_category_the_question_asks_for_is_kept(catalog: NameCatalog) -> None:
+    outcome, _ = run(
+        "Which trastuzumab biosimilars are approved?",
+        ParsedQuery(
+            intent="lookup",
+            active_ingredients=["trastuzumab"],
+            product_categories=["biosimilar", "monoclonal_antibody"],
+        ),
+        catalog,
+    )
+    assert outcome.filters.product_categories == ["biosimilar"]
+
+
+def test_category_without_a_named_drug_is_kept(catalog: NameCatalog) -> None:
+    outcome, _ = run(
+        "chemo injectables for breast cancer",
+        ParsedQuery(intent="lookup", product_categories=["chemotherapy_injectable"]),
+        catalog,
+    )
+    assert outcome.filters.product_categories == ["chemotherapy_injectable"]

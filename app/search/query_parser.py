@@ -138,6 +138,22 @@ def relative_years(parsed: ParsedQuery, today: date) -> tuple[int, int] | None:
     return None
 
 
+_CATEGORY_CUES: dict[str, tuple[str, ...]] = {
+    "chemotherapy_injectable": ("chemo", "cytotoxic"),
+    "monoclonal_antibody": ("antibod", "monoclonal"),
+    "biosimilar": ("biosimilar", "similar biologic"),
+    "immunotherapy": ("immunotherap", "immune checkpoint", "checkpoint inhibitor"),
+    "targeted_therapy": ("targeted", "antibody-drug conjugate", " adc ", " adcs "),
+    "vaccine": ("vaccin",),
+}
+
+
+def category_stated(category: str, question: str) -> bool:
+    """True when the question's own words ask for this product category."""
+    text = f" {question.lower()} "
+    return any(cue in text for cue in _CATEGORY_CUES.get(category, (category.replace("_", " "),)))
+
+
 def ground(
     parsed: ParsedQuery, question: str, catalog: NameCatalog, vocab: Vocabulary, today: date
 ) -> tuple[dict[str, object], list[str], list[str]]:
@@ -157,9 +173,8 @@ def ground(
         return list(dict.fromkeys(kept))
 
     out["cancer_types"] = controlled(parsed.cancer_types, vocab.cancer_type, "cancer_type")
-    out["product_categories"] = controlled(
-        parsed.product_categories, vocab.category, "product_category"
-    )
+    categories = controlled(parsed.product_categories, vocab.category, "product_category")
+    out["product_categories"] = categories
     out["dosage_forms"] = controlled(parsed.dosage_forms, vocab.dosage_form, "dosage_form")
 
     for name in ("active_ingredients", "brand_names"):
@@ -170,6 +185,13 @@ def ground(
             else:
                 dropped.append(f"{name}={value}")
         out[name] = list(dict.fromkeys(kept))
+    if out["active_ingredients"] or out["brand_names"]:
+        # A named drug already narrows the search. A category the model guessed on top
+        # of it (nivolumab -> monoclonal_antibody) only hides records whose category is
+        # not set, so keep a category only when the question itself asks for it.
+        kept_categories = [c for c in categories if category_stated(c, question)]
+        dropped += [f"product_category={c}" for c in categories if c not in kept_categories]
+        out["product_categories"] = kept_categories
     firms = [v for v in parsed.manufacturers if manufacturer_grounded(v, question)]
     out["manufacturers"] = firms
     dropped += [f"manufacturers={v}" for v in parsed.manufacturers if v not in firms]

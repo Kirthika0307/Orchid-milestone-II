@@ -103,3 +103,270 @@ ingredients:
     # Only intravesical BCG for bladder cancer is oncology; the TB vaccine is not.
     requires_indication_match: true
     reviewed: false
+
+  # Added from the CT-18 r-DNA list (Jan 2020 - June 2026). Categories and roles follow
+  # standard drug references; none of these has had a clinical review yet.
+
+  - inn: amivantamab
+    synonyms: []
+    brands: ["Rybrevant"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [lung]
+    originator_firm: null
+    # EGFR-MET bispecific antibody.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: atezolizumab
+    synonyms: []
+    brands: ["Tecentriq"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [lung, liver]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: avelumab
+    synonyms: []
+    brands: ["Bavencio"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [bladder, renal]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: belantamab mafodotin
+    synonyms: []
+    brands: ["Blenrep"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    # Antibody-drug conjugate.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: brentuximab vedotin
+    synonyms: []
+    brands: ["Adcetris"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [lymphoma]
+    originator_firm: null
+    # Antibody-drug conjugate.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: daratumumab
+    synonyms: []
+    brands: ["Darzalex"]
+    category: monoclonal_antibody
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: datopotamab deruxtecan
+    synonyms: []
+    brands: ["Datroway"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [breast, lung]
+    originator_firm: null
+    # Antibody-drug conjugate.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: dostarlimab
+    synonyms: []
+    brands: ["Jemperli"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [other_solid]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: durvalumab
+    synonyms: []
+    brands: ["Imfinzi"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [lung, liver]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: elranatamab
+    synonyms: []
+    brands: ["Elrexfio"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    # BCMA x CD3 bispecific T-cell engager.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: enfortumab vedotin
+    synonyms: []
+    brands: ["Padcev"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [bladder]
+    originator_firm: null
+    # Antibody-drug conjugate.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: luspatercept
+    synonyms: []
+    brands: ["Reblozyl"]
+    category: other
+    oncology_role: supportive
+    cancer_types: [haematological]
+    originator_firm: null
+    # Treats anaemia (for example in myelodysplastic syndromes), not the cancer itself;
+    # also approved for beta-thalassaemia, so the indication decides.
+    requires_indication_match: true
+    reviewed: false
+
+  - inn: mirvetuximab soravtansine
+    synonyms: []
+    brands: ["Elahere"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [ovarian]
+    originator_firm: null
+    # Antibody-drug conjugate.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: nivolumab
+    synonyms: []
+    brands: ["Opdivo"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: pertuzumab
+    synonyms: []
+    brands: ["Perjeta"]
+    category: monoclonal_antibody
+    oncology_role: treatment
+    cancer_types: [breast]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: polatuzumab vedotin
+    synonyms: []
+    brands: ["Polivy"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [lymphoma]
+    originator_firm: null
+    # Antibody-drug conjugate.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: relatlimab
+    synonyms: []
+    brands: []
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [melanoma_skin]
+    originator_firm: null
+    # Approved only in a fixed-dose combination with nivolumab.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: serplulimab
+    synonyms: []
+    brands: []
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: talquetamab
+    synonyms: []
+    brands: ["Talvey"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    # GPRC5D x CD3 bispecific T-cell engager.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: teclistamab
+    synonyms: []
+    brands: ["Tecvayli"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    # BCMA x CD3 bispecific T-cell engager.
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: tislelizumab
+    synonyms: []
+    brands: ["Tevimbra"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: toripalimab
+    synonyms: []
+    brands: ["Loqtorzi"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [head_and_neck]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: trastuzumab deruxtecan
+    synonyms: []
+    brands: ["Enhertu"]
+    category: targeted_therapy
+    oncology_role: treatment
+    cancer_types: [breast, gastric, lung]
+    originator_firm: null
+    # Antibody-drug conjugate; a separate INN from trastuzumab (EC-P1C-18).
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: tremelimumab
+    synonyms: []
+    brands: ["Imjudo"]
+    category: immunotherapy
+    oncology_role: treatment
+    cancer_types: [liver, lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+
+  - inn: zolbetuximab
+    synonyms: []
+    brands: ["Vyloy"]
+    category: monoclonal_antibody
+    oncology_role: treatment
+    cancer_types: [gastric]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false

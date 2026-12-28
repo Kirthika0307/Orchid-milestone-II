@@ -113,8 +113,14 @@ def test_longest_ingredient_wins(ingredients: IngredientIndex) -> None:
 
 
 def test_unknown_conjugate_is_not_read_as_parent(ingredients: IngredientIndex) -> None:
+    # Made-up conjugate: an INN followed by a conjugate word not in the dictionary.
+    result = ingredients.resolve("Pembrolizumab Govitecan for Injection")
+    assert result.inns == [] and result.unknown_conjugate == "pembrolizumab govitecan"
+
+
+def test_known_conjugate_resolves_to_its_own_entry(ingredients: IngredientIndex) -> None:
     result = ingredients.resolve("Trastuzumab Deruxtecan for Injection")
-    assert result.inns == [] and result.unknown_conjugate == "trastuzumab deruxtecan"
+    assert result.inns == ["trastuzumab deruxtecan"]
 
 
 def test_fuzzy_ingredient_match(ingredients: IngredientIndex) -> None:
