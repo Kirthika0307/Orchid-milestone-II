@@ -134,7 +134,9 @@ def test_parser_failure_falls_back_to_keywords(catalog: NameCatalog) -> None:
     # EC-P3A-01
     ui = SearchFilters(cancer_types=["breast"])
     outcome, _ = run("trastuzumab", LLMError("timeout"), catalog, ui)
-    assert outcome.parser == "fallback" and outcome.filters == ui
+    # The user's filters stay; a drug the question names is recognised as well.
+    assert outcome.parser == "fallback" and outcome.filters.cancer_types == ["breast"]
+    assert outcome.filters.active_ingredients == ["trastuzumab"]
     assert outcome.semantic_query == "trastuzumab"
     assert any("parser was unavailable" in n for n in outcome.notices)
 
@@ -189,3 +191,45 @@ def test_category_without_a_named_drug_is_kept(catalog: NameCatalog) -> None:
         catalog,
     )
     assert outcome.filters.product_categories == ["chemotherapy_injectable"]
+
+
+def test_parser_failure_still_recognises_named_drugs(catalog: NameCatalog) -> None:
+    # With the LLM down, "Herceptin" must still become a trastuzumab search, not a
+    # search for the word "herceptin" in record text.
+    outcome, _ = run("Is Herceptin approved in India?", LLMError("timeout"), catalog)
+    assert outcome.parser == "fallback"
+    assert outcome.filters.active_ingredients == ["trastuzumab"]
+    assert outcome.names_from_question
+    assert any("trastuzumab" in n for n in outcome.notices)
+
+
+def test_parser_off_recognises_inn_and_brand_but_never_guesses(catalog: NameCatalog) -> None:
+    def off(question: str) -> list[str]:
+        outcome = parse_query(
+            question,
+            SearchFilters(),
+            client=None,
+            model="m",
+            timeout_s=1,
+            catalog=catalog,
+            vocab=VOCAB,
+            today=TODAY,
+        )
+        return outcome.filters.active_ingredients
+
+    assert off("pembrolizumab approvals") == ["pembrolizumab"]
+    assert off("Mounjaro") == ["tirzepatide"]
+    assert off("trastuzumab emtansine") == ["trastuzumab emtansine"]
+    assert off("pembrolizumabb") == []  # a typo is not guessed here
+    assert off("breast cancer injectables") == []
+
+
+def test_fallback_keeps_drugs_the_user_chose(catalog: NameCatalog) -> None:
+    outcome, _ = run(
+        "Herceptin",
+        LLMError("timeout"),
+        catalog,
+        ui=SearchFilters(active_ingredients=["pembrolizumab"]),
+    )
+    assert outcome.filters.active_ingredients == ["pembrolizumab"]
+    assert not outcome.names_from_question

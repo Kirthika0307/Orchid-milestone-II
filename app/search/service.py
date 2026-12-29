@@ -256,11 +256,14 @@ def search(
     # The question's subject became a filter, so its words need not match as well.
     # A count or trend question ("oncology injectables per year") describes the tally it
     # wants, not words that appear in the records.
-    from_question = parsed.parser == "llm" and (
-        parsed.intent in ("count", "trend")
-        or any(
-            getattr(parsed.filters, name) != getattr(request.filters, name)
-            for name in SUBJECT_FIELDS
+    from_question = parsed.names_from_question or (
+        parsed.parser == "llm"
+        and (
+            parsed.intent in ("count", "trend")
+            or any(
+                getattr(parsed.filters, name) != getattr(request.filters, name)
+                for name in SUBJECT_FIELDS
+            )
         )
     )
     request = request.model_copy(update={"filters": parsed.filters})

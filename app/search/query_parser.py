@@ -69,6 +69,9 @@ class ParseOutcome:
     notices: list[str] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)  # parsed values that were not used
     model: str | None = None
+    # Fallback only: drug or brand names found in the question became the filter, so
+    # the question's words need not appear in record text.
+    names_from_question: bool = False
 
 
 @lru_cache(maxsize=1)
@@ -113,6 +116,46 @@ def ingredient_grounded(value: str, question: str, catalog: NameCatalog) -> bool
         if catalog.ingredient_names.get(phrase) in targets:
             return True
     return False
+
+
+def names_in_question(question: str, catalog: NameCatalog) -> list[str]:
+    """INNs the question names exactly, by INN, synonym or brand. No fuzzy guesses.
+
+    Used when the LLM parser is unavailable, so "Firmagon" still finds degarelix.
+    """
+    hit = catalog.dictionary.resolve(question)
+    if hit.method in ("exact", "brand"):
+        return list(hit.inns)
+    if hit.unknown_conjugate:
+        return []  # "trastuzumab govitecan" is not trastuzumab (EC-P1C-18)
+    # INNs known only to the database: longest phrase first, words used once.
+    words = match_key(question).split()
+    used: set[int] = set()
+    found: list[str] = []
+    for n in range(min(4, len(words)), 0, -1):
+        for i in range(len(words) - n + 1):
+            span = set(range(i, i + n))
+            inn = catalog.ingredient_names.get(" ".join(words[i : i + n]))
+            if inn and not span & used:
+                used |= span
+                if inn not in found:
+                    found.append(inn)
+    return found
+
+
+def _with_names(outcome: ParseOutcome, question: str, catalog: NameCatalog) -> ParseOutcome:
+    if outcome.filters.active_ingredients or outcome.filters.brand_names:
+        return outcome  # the user already chose drugs in the filters
+    inns = names_in_question(question, catalog)
+    if not inns:
+        return outcome
+    try:
+        outcome.filters = outcome.filters.model_copy(update={"active_ingredients": inns})
+    except ValueError:
+        return outcome
+    outcome.names_from_question = True
+    outcome.notices.append(f"Searched for {', '.join(inns)}, named in your question.")
+    return outcome
 
 
 def manufacturer_grounded(value: str, question: str) -> bool:
@@ -284,8 +327,10 @@ def parse_query(
         parser="off" if client is None else "fallback",
         semantic_query=question,
     )
-    if client is None or not question.strip():
+    if not question.strip():
         return fallback
+    if client is None:
+        return _with_names(fallback, question, catalog)
     try:
         result = client.generate_structured(
             model=model,
@@ -306,10 +351,10 @@ def parse_query(
         fallback.notices.append(
             "Search used your words directly; the question parser was unavailable."
         )
-        return fallback
+        return _with_names(fallback, question, catalog)
     except Exception:
         logger.exception("Query parser crashed; using keyword search")
-        return fallback
+        return _with_names(fallback, question, catalog)
 
     parsed = result.parsed
     values, notices, dropped = ground(parsed, question, catalog, vocab, today)
