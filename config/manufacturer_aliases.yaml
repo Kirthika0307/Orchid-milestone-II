@@ -7,4 +7,11 @@
 #   - canonical: Bristol-Myers Squibb India Pvt. Ltd.
 #     aliases: ["Bristol Myers Squibb India Private Limited", "BMS India"]
 
-manufacturers: []
+manufacturers:
+  - canonical: Bristol-Myers Squibb India Pvt. Ltd.
+    aliases:
+      - Bristol Myers Squibb India Private Limited
+      - BMS India
+      # Spellings in CDSCO's CT-18 list ("Mayer" on 4 rows, for the same products).
+      - M/s Bristol- Myers Squibb India Pvt. Ltd.
+      - M/s Bristol- Mayer Squibb India Pvt. Ltd.
