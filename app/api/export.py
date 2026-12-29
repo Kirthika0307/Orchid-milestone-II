@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import csv
 import io
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -48,11 +49,51 @@ def _cell(value: Any) -> str:
     return text
 
 
+def export_filters(
+    cancer_types: Annotated[list[str] | None, Query()] = None,
+    product_categories: Annotated[list[str] | None, Query()] = None,
+    active_ingredients: Annotated[list[str] | None, Query()] = None,
+    brand_names: Annotated[list[str] | None, Query()] = None,
+    dosage_forms: Annotated[list[str] | None, Query()] = None,
+    manufacturers: Annotated[list[str] | None, Query()] = None,
+    strength: Annotated[str | None, Query(max_length=60)] = None,
+    approval_year_min: int | None = None,
+    approval_year_max: int | None = None,
+    origin: Literal["imported", "domestic"] | None = None,
+    is_biosimilar: bool | None = None,
+    include_supportive: bool = False,
+) -> SearchFilters:
+    """The search filters as query parameters, named as in the POST /api/search body.
+
+    FastAPI cannot read a model with list fields from the query string through
+    Depends(), so the parameters are listed here and validated by SearchFilters.
+    """
+    values: dict[str, Any] = {
+        "cancer_types": cancer_types or [],
+        "product_categories": product_categories or [],
+        "active_ingredients": active_ingredients or [],
+        "brand_names": brand_names or [],
+        "dosage_forms": dosage_forms or [],
+        "manufacturers": manufacturers or [],
+        "strength": strength,
+        "approval_year_min": approval_year_min,
+        "approval_year_max": approval_year_max,
+        "origin": origin,
+        "is_biosimilar": is_biosimilar,
+        "include_supportive": include_supportive,
+    }
+    try:
+        return SearchFilters(**values)
+    except ValidationError as error:
+        detail = [{"loc": ["query", *e["loc"]], "msg": e["msg"]} for e in error.errors()]
+        raise HTTPException(status_code=422, detail=detail) from None
+
+
 @router.get("/api/export.csv", response_class=Response)
 def export_csv(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
-    filters: Annotated[SearchFilters, Depends()],
+    filters: Annotated[SearchFilters, Depends(export_filters)],
     query: Annotated[str, Query(max_length=500)] = "",
 ) -> Response:
     first = service.search(
