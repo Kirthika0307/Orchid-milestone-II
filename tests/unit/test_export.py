@@ -6,7 +6,7 @@ from app.api.export import _cell
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        ("=HYPERLINK(\"https://example.test\")", "'=HYPERLINK(\"https://example.test\")"),
+        ('=HYPERLINK("https://example.test")', '\'=HYPERLINK("https://example.test")'),
         ("  +SUM(A1:A2)", "'  +SUM(A1:A2)"),
         ("Approved product", "Approved product"),
         (None, ""),

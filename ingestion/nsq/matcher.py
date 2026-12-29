@@ -22,8 +22,7 @@ class NsqMatch:
 
 def _strength_or_form_matches(alert_text: str, record: Any) -> bool:
     haystack = " ".join(
-        str(value or "")
-        for value in (record.strength_raw, record.dosage_form, record.product_name)
+        str(value or "") for value in (record.strength_raw, record.dosage_form, record.product_name)
     )
     return bool(haystack) and fuzz.partial_ratio(alert_text.lower(), haystack.lower()) >= 80.0
 
@@ -60,10 +59,7 @@ def match_alert(
         return None
 
     details_score = 100.0
-    alert_text = " ".join(
-        str(alert.get(key) or "")
-        for key in ("batch_number", "reason")
-    )
+    alert_text = " ".join(str(alert.get(key) or "") for key in ("batch_number", "reason"))
     if alert_text:
         details_score = 100.0 if _strength_or_form_matches(alert_text, record) else 85.0
 

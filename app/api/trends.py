@@ -103,17 +103,19 @@ def trends(session: Annotated[Session, Depends(get_session)]) -> dict[str, Any]:
         "source_documents": source_total,
         "coverage": {"year_min": year_min, "year_max": year_max},
         "by_year": yearly,
-        "by_year_category": [
-            {
-                "year": year,
-                "category": category,
-                "count": year_category_counts.get((year, category), 0),
-            }
-            for year in range(year_min, year_max + 1)
-            for category in categories
-        ]
-        if year_min is not None and year_max is not None
-        else [],
+        "by_year_category": (
+            [
+                {
+                    "year": year,
+                    "category": category,
+                    "count": year_category_counts.get((year, category), 0),
+                }
+                for year in range(year_min, year_max + 1)
+                for category in categories
+            ]
+            if year_min is not None and year_max is not None
+            else []
+        ),
         "by_category": [
             {"category": category or "Unclassified", "count": int(count)}
             for category, count in category_rows
