@@ -267,3 +267,29 @@ def test_harness_scores_and_applies_gates(tmp_path: Path, dry_run: list[dict[str
         "tagging", offline=True, predictions=predictions, gold_dir=gold_dir
     )
     assert status == "fail" and any("oncology_recall" in f for f in failures)
+
+
+def test_camelot_fills_only_pages_pdfplumber_found_no_table(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # On the real CT-18 list, replacing low-scoring pdfplumber pages with Camelot's
+    # versions split words on almost every page ("I pilimumab").
+    from ingestion.extract import camelot_extractor
+    from ingestion.extract.headers import load_header_map
+    from ingestion.extract.pdfplumber_extractor import PageTable
+    from ingestion.pipeline import DocumentInput, _camelot_fallback
+
+    def table(page: int, method: str, quality: float = 0.1) -> PageTable:
+        return PageTable(page, 0, [["a", "b"]], method=method, quality=quality)
+
+    monkeypatch.setattr(
+        camelot_extractor, "extract_pdf", lambda path: [table(1, "camelot"), table(2, "camelot")]
+    )
+    doc = DocumentInput("ct18_rdna", "u", "t", tmp_path / "x.pdf", "0" * 64, 1)
+    header_map = load_header_map(Path(__file__).resolve().parents[2] / "config", "ct18_rdna")
+
+    result = _camelot_fallback(doc, [table(1, "pdfplumber", 0.05)], header_map, page_count=2)
+    assert [(t.page_number, t.method) for t in result] == [(1, "pdfplumber"), (2, "camelot")]
+
+    unchanged = [table(1, "pdfplumber"), table(2, "pdfplumber")]
+    assert _camelot_fallback(doc, unchanged, header_map, page_count=2) == unchanged

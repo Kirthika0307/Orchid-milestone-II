@@ -30,8 +30,9 @@ from pathlib import Path
 from typing import Any
 
 from ingestion.extract.headers import HeaderMap, load_header_map
-from ingestion.extract.pdfplumber_extractor import extract_pdf
+from ingestion.extract.pdfplumber_extractor import PageTable, extract_pdf
 from ingestion.extract.stitching import stitch
+from ingestion.extract.table_quality import score_table
 from ingestion.identity import disambiguate
 from ingestion.normalise.record import (
     NormaliseContext,
@@ -99,6 +100,36 @@ def fixture_documents(fixtures_dir: Path, source_id: str) -> list[DocumentInput]
     ]
 
 
+# Camelot only fills pages where pdfplumber found no table at all. It never replaces a
+# table pdfplumber read: continuation pages have no header row, so their quality score
+# stays low even when every row is right, and on the CT-18 list Camelot's versions split
+# words ("I pilimumab", "N ote") on every page it replaced.
+
+
+def _camelot_fallback(
+    doc: DocumentInput, tables: list[PageTable], header_map: HeaderMap, page_count: int
+) -> list[PageTable]:
+    missing = set(range(1, page_count + 1)) - {table.page_number for table in tables}
+    if not missing:
+        return tables
+    try:
+        from ingestion.extract.camelot_extractor import extract_pdf as camelot_pdf
+
+        fallback = camelot_pdf(doc.path)
+    except Exception as exc:
+        logger.warning("Camelot fallback unavailable for %s: %s", doc.title, exc)
+        return tables
+    added = []
+    for table in fallback:
+        if table.page_number in missing:
+            table.quality = score_table(table.rows, header_map)
+            added.append(table)
+    if not added:
+        return tables
+    logger.info("%s: Camelot used for pages %s", doc.title, sorted({t.page_number for t in added}))
+    return sorted(tables + added, key=lambda t: (t.page_number, t.table_index))
+
+
 def process_document(
     doc: DocumentInput, source: SourceConfig, header_map: HeaderMap, ctx: NormaliseContext
 ) -> DocumentOutput:
@@ -116,18 +147,7 @@ def process_document(
                 for table in extraction.tables:
                     table.method = "ocr"
                     table.quality = min(table.quality, 0.79)
-    low_quality = [table for table in extraction.tables if table.quality < 0.6]
-    if low_quality:
-        try:
-            from ingestion.extract.camelot_extractor import extract_pdf as camelot_pdf
-
-            fallback = camelot_pdf(doc.path)
-            if fallback:
-                extraction.tables = [
-                    table for table in extraction.tables if table.quality >= 0.6
-                ] + fallback
-        except Exception as exc:
-            logger.warning("Camelot fallback unavailable for %s: %s", doc.title, exc)
+    extraction.tables = _camelot_fallback(doc, extraction.tables, header_map, extraction.page_count)
     out.page_count = extraction.page_count
     for page in extraction.pages_without_text:
         out.review.append(
