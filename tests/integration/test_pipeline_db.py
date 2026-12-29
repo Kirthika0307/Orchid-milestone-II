@@ -150,6 +150,29 @@ def test_manual_tags_survive_reprocessing(engine: Engine, tmp_path: Path) -> Non
     assert onc is True and method == "manual"
 
 
+def test_reprocess_rekeys_a_row_whose_key_changed(engine: Engine, tmp_path: Path) -> None:
+    # Adding an ingredient to the dictionary changes a record's key. Reprocessing must
+    # rename the stored row, not insert a second copy (seen on the CT-18 reload).
+    _run(tmp_path)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE approval_records SET record_key = repeat('0', 40), tag_method = 'manual'"
+                " WHERE product_name = 'Insulin Glargine Injection'"
+            )
+        )
+    _run(tmp_path, reprocess=True)
+    assert _count(engine, "SELECT count(*) FROM approval_records") == 4
+    with engine.connect() as conn:
+        key, method = conn.execute(
+            text(
+                "SELECT record_key, tag_method FROM approval_records"
+                " WHERE product_name = 'Insulin Glargine Injection'"
+            )
+        ).one()
+    assert key != "0" * 40 and method == "manual"
+
+
 def test_second_run_is_refused_while_locked(engine: Engine, tmp_path: Path) -> None:
     from sqlalchemy.orm import Session
 

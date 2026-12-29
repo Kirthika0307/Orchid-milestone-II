@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import case, delete, func, select, text
+from sqlalchemy import case, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -149,6 +149,38 @@ def ensure_manufacturers(session: Session, records: Iterable[NormalisedRecord]) 
     }
 
 
+def _rekey_moved_row(
+    session: Session, document_id: int, record: NormalisedRecord, batch_keys: set[str]
+) -> None:
+    """Give an existing row the record's new key when only the key has changed.
+
+    A record's key includes its ingredient, so adding an ingredient to the dictionary
+    changes the key of rows that were stored before. Without this, reprocessing the
+    document would insert those rows a second time and leave the old copies behind.
+    The same document position (page and row) identifies the old row; renaming it
+    keeps its manual tag corrections and quality-alert links.
+    """
+    if record.page_number is None or record.row_index is None:
+        return
+    exists = select(ApprovalRecord.id).where(ApprovalRecord.record_key == record.record_key)
+    if session.execute(exists).first() is not None:
+        return
+    old = session.execute(
+        select(ApprovalRecord.id, ApprovalRecord.record_key).where(
+            ApprovalRecord.source_document_id == document_id,
+            ApprovalRecord.page_number == record.page_number,
+            ApprovalRecord.row_index == record.row_index,
+        )
+    ).all()
+    # Only an unambiguous match, and never a row whose key this run still produces.
+    if len(old) == 1 and old[0].record_key not in batch_keys:
+        session.execute(
+            update(ApprovalRecord)
+            .where(ApprovalRecord.id == old[0].id)
+            .values(record_key=record.record_key)
+        )
+
+
 def upsert_records(
     session: Session,
     document_id: int,
@@ -156,7 +188,9 @@ def upsert_records(
     ingredient_ids: dict[str, int],
     manufacturer_ids: dict[str, int],
 ) -> int:
+    batch_keys = {record.record_key for record in records}
     for record in records:
+        _rekey_moved_row(session, document_id, record, batch_keys)
         values = {
             "record_key": record.record_key,
             "source_document_id": document_id,
