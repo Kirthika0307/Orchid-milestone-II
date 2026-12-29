@@ -77,3 +77,15 @@ def test_dosage_form_synonyms_are_unique() -> None:
         for synonym in synonyms:
             assert synonym not in seen, synonym
             seen.add(synonym)
+
+
+def test_other_ingredients_are_valid_and_not_oncology() -> None:
+    oncology = {e["inn"] for e in _load("oncology_ingredients.yaml")["ingredients"]}
+    entries = _load("other_ingredients.yaml")["ingredients"]
+    inns = [e["inn"] for e in entries]
+    assert len(inns) == len(set(inns))
+    assert not oncology & set(inns), "an INN belongs in one file only"
+    for entry in entries:
+        assert entry["inn"] == entry["inn"].lower()
+        # Names only: no oncology fields, and nothing that is not CDSCO data.
+        assert set(entry) <= {"inn", "synonyms", "brands", "category", "reviewed"}

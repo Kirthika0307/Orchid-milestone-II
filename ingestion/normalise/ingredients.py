@@ -87,6 +87,8 @@ class IngredientEntry:
     cancer_types: tuple[str, ...]
     originator_firm: str | None
     requires_indication_match: bool
+    # False for config/other_ingredients.yaml: recognised by name, never oncology evidence.
+    oncology: bool = True
 
 
 @dataclass
@@ -112,24 +114,42 @@ class IngredientIndex:
 
     @classmethod
     def load(cls, config_dir: Path) -> IngredientIndex:
-        data: dict[str, Any] = yaml.safe_load(
-            (config_dir / "oncology_ingredients.yaml").read_text(encoding="utf-8")
-        )
-        entries, names, brands = [], {}, {}
-        for item in data["ingredients"]:
-            entry = IngredientEntry(
-                inn=item["inn"],
-                category=item.get("category"),
-                oncology_role=item.get("oncology_role"),
-                cancer_types=tuple(item.get("cancer_types") or ()),
-                originator_firm=item.get("originator_firm"),
-                requires_indication_match=bool(item.get("requires_indication_match")),
-            )
-            entries.append(entry)
-            for name in [item["inn"], *(item.get("synonyms") or [])]:
-                names[match_key(name)] = entry.inn
-            for brand in item.get("brands") or []:
-                brands[match_key(brand)] = entry.inn
+        """Oncology dictionary first, then the optional non-oncology names list.
+
+        An INN listed in both files keeps its oncology entry.
+        """
+        entries: list[IngredientEntry] = []
+        names: dict[str, str] = {}
+        brands: dict[str, str] = {}
+        seen: set[str] = set()
+        for filename, oncology in (
+            ("oncology_ingredients.yaml", True),
+            ("other_ingredients.yaml", False),
+        ):
+            path = config_dir / filename
+            if not path.exists():
+                if oncology:
+                    raise FileNotFoundError(path)
+                continue
+            data: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            for item in data.get("ingredients") or []:
+                if item["inn"] in seen:
+                    continue
+                seen.add(item["inn"])
+                entry = IngredientEntry(
+                    inn=item["inn"],
+                    category=item.get("category"),
+                    oncology_role=item.get("oncology_role") if oncology else None,
+                    cancer_types=tuple(item.get("cancer_types") or ()) if oncology else (),
+                    originator_firm=item.get("originator_firm"),
+                    requires_indication_match=bool(item.get("requires_indication_match")),
+                    oncology=oncology,
+                )
+                entries.append(entry)
+                for name in [item["inn"], *(item.get("synonyms") or [])]:
+                    names.setdefault(match_key(name), entry.inn)
+                for brand in item.get("brands") or []:
+                    brands.setdefault(match_key(brand), entry.inn)
         return cls(entries, names, brands)
 
     @property

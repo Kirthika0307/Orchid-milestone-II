@@ -153,3 +153,23 @@ def test_anaemia_in_mds_is_supportive(tagger: OncologyTagger) -> None:
         tagger, "Luspatercept", "Transfusion-dependent anaemia due to myelodysplastic syndromes"
     )
     assert result.is_oncology and result.oncology_role == "supportive"
+
+
+def test_non_oncology_ingredient_is_recognised_but_not_oncology(tagger: OncologyTagger) -> None:
+    index = IngredientIndex.load(CONFIG)
+    assert index.resolve("Tirzepatide Injection 5 mg").inns == ["tirzepatide"]
+    assert index.resolve("Mounjaro").inns == ["tirzepatide"]
+    entry = index.entry("tirzepatide")
+    assert entry is not None and entry.oncology is False
+
+    # No indication: an oncology-dictionary INN falls back to oncology; this one must not.
+    result = tag(tagger, "Tirzepatide Injection", "As per approved label", ("tirzepatide",))
+    assert not result.is_oncology
+    result = tag(tagger, "Tirzepatide Injection", "Type 2 diabetes mellitus", ("tirzepatide",))
+    assert not result.is_oncology and not result.needs_review
+    assert result.product_category == "other"
+
+
+def test_degarelix_is_in_the_oncology_dictionary(tagger: OncologyTagger) -> None:
+    result = tag(tagger, "Degarelix for Injection", "As per approved label", ("degarelix",))
+    assert result.is_oncology and result.cancer_types == ["prostate"]

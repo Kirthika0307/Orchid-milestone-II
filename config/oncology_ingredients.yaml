@@ -370,3 +370,14 @@ ingredients:
     originator_firm: null
     requires_indication_match: false
     reviewed: false
+
+  - inn: degarelix
+    synonyms: []
+    brands: ["Firmagon"]
+    category: other
+    oncology_role: treatment
+    cancer_types: [prostate]
+    originator_firm: null
+    # GnRH antagonist (hormone therapy); a synthetic peptide.
+    requires_indication_match: false
+    reviewed: false

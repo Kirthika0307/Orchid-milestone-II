@@ -142,8 +142,10 @@ class OncologyTagger:
         indication = clean_text(item.indication)
         usable = len(indication) >= 10 and not _BOILERPLATE.match(indication)
         entries = [e for e in (self.ingredients.entry(inn) for inn in item.inns) if e]
-        entry: IngredientEntry | None = entries[0] if entries else None
-        category = entry.category if entry else None
+        # Only oncology-dictionary entries count as evidence; names from
+        # other_ingredients.yaml still give the record its category.
+        entry: IngredientEntry | None = next((e for e in entries if e.oncology), None)
+        category = entry.category if entry else (entries[0].category if entries else None)
         all_text = " ".join((item.product_name, indication, item.extra_text))
         if category is None and re.search(r"\bvaccines?\b", all_text, re.IGNORECASE):
             category = "vaccine"

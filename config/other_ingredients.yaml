@@ -1,0 +1,94 @@
+# Non-oncology active ingredients that should still be recognised by name.
+#
+# These are matched to records and searchable by INN or brand like the entries in
+# oncology_ingredients.yaml, but they are NEVER evidence that a record is oncology:
+# the tagging rules ignore this file. A record with one of these ingredients is tagged
+# oncology only if its own indication names a cancer.
+#
+# Fields: inn, synonyms, brands, category (usually "other"), reviewed.
+# Only names belong here. Patent, exclusivity and other non-CDSCO facts do not: the
+# site shows CDSCO data only.
+#
+# Added from the peptide pipeline list (manufacturing plan, Dec 2026). None has had a
+# review yet.
+
+ingredients:
+  - inn: afamelanotide  # erythropoietic protoporphyria
+    synonyms: []
+    brands: ["Scenesse"]
+    category: other
+    reviewed: false
+
+  - inn: teduglutide  # short bowel syndrome
+    synonyms: []
+    brands: ["Gattex", "Revestive"]
+    category: other
+    reviewed: false
+
+  - inn: ziconotide  # severe chronic pain
+    synonyms: []
+    brands: ["Prialt"]
+    category: other
+    reviewed: false
+
+  - inn: pasireotide  # Cushing's disease, acromegaly
+    synonyms: []
+    brands: ["Signifor", "Signifor LAR"]
+    category: other
+    reviewed: false
+
+  - inn: macimorelin  # diagnosis of growth hormone deficiency
+    synonyms: []
+    brands: ["Macrilen"]
+    category: other
+    reviewed: false
+
+  - inn: lixisenatide  # type 2 diabetes
+    synonyms: []
+    # Soliqua is a combination with insulin glargine, so it is not a lixisenatide brand.
+    brands: ["Adlyxin", "Lyxumia"]
+    category: other
+    reviewed: false
+
+  - inn: setmelanotide  # genetic obesity
+    synonyms: []
+    brands: ["Imcivree"]
+    category: other
+    reviewed: false
+
+  - inn: difelikefalin  # CKD-associated pruritus in dialysis
+    synonyms: []
+    brands: ["Korsuva", "Kapruvia"]
+    category: other
+    reviewed: false
+
+  - inn: zilucoplan  # generalised myasthenia gravis
+    synonyms: []
+    brands: ["Zilbrysq"]
+    category: other
+    reviewed: false
+
+  - inn: plecanatide  # chronic idiopathic constipation, IBS-C
+    synonyms: []
+    brands: ["Trulance"]
+    category: other
+    reviewed: false
+
+  - inn: abaloparatide  # osteoporosis
+    synonyms: []
+    brands: ["Tymlos"]
+    category: other
+    reviewed: false
+
+  - inn: etelcalcetide  # secondary hyperparathyroidism
+    synonyms: []
+    brands: ["Parsabiv"]
+    category: other
+    reviewed: false
+
+  - inn: tirzepatide  # type 2 diabetes, obesity
+    synonyms: []
+    # Mounjaro and Zepbound are two brands of the same INN.
+    brands: ["Mounjaro", "Zepbound"]
+    category: other
+    reviewed: false
