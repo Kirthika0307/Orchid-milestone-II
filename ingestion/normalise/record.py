@@ -167,6 +167,7 @@ def build_record(
             inns=tuple(resolution.inns),
             route=route,
             extra_text=" ".join(filter(None, [row.section, *row.raw_cells.values()])),
+            dosage_form=dosage.form,
         )
     )
     if tag.needs_review:

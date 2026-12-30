@@ -31,6 +31,9 @@ general:
   - '\bmyeloproliferative\b'
   - '\bmesothelioma\b'
   - '\bglioma\b|\bglioblastoma\b'
+  # Older lists give only a pharmacological action, such as "Anticancer." or "Cytotoxic."
+  - '\banti-? ?(cancer|neoplastic|tumou?r)\b'
+  - '^\W*cytotoxic\W*$'
 
 general_case_sensitive:
   - '\b(NSCLC|SCLC|HCC|RCC|m?CRC|HNSCC|SCCHN|ESCC|GEJC|uHCC|BTC|TNBC)\b'

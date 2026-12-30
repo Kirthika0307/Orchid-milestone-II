@@ -187,3 +187,11 @@ def test_record_key_is_stable_and_specific() -> None:
     assert no_perm != record_key(
         permission_number=None, inns=[], product_name="Foo Inj", **{**common, "strength": "2 mg"}
     )
+
+
+def test_chemotherapy_names_from_cdsco_lists_resolve() -> None:
+    index = IngredientIndex.load(Path("config"))
+    assert index.resolve("Docetaxel Trihydrate Injection 20mg").inns == ["docetaxel"]
+    assert index.resolve("Temozolamide 5mg/20mg/100mg Capsules").inns == ["temozolomide"]
+    assert index.resolve("Sarcolysin I.P. 2mg Tablet").inns == ["melphalan"]
+    assert index.resolve("Liposomal Doxorubicin Injection").inns == ["doxorubicin"]

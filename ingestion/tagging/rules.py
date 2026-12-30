@@ -33,7 +33,7 @@ from ingestion.text import clean_text
 
 _BOILERPLATE = re.compile(
     r"^(as per (the )?(approved )?(label|package insert|pi)|refer (to )?(the )?(label|pi)"
-    r"|na|n/a|nil|-+|not available)\.?$",
+    r"|same as (already )?approved|na|n/a|nil|-+|not available)\.?$",
     re.IGNORECASE,
 )
 _CLAUSE_END = r"[^.;]*"
@@ -122,6 +122,7 @@ class TagInput:
     inns: tuple[str, ...]
     route: str | None = None
     extra_text: str = ""  # section title and other cells that may say "biosimilar"
+    dosage_form: str | None = None  # controlled value from dosage_forms.yaml
 
 
 class OncologyTagger:
@@ -155,6 +156,8 @@ class OncologyTagger:
         # other_ingredients.yaml still give the record its category.
         entry: IngredientEntry | None = next((e for e in entries if e.oncology), None)
         category = entry.category if entry else (entries[0].category if entries else None)
+        if category == "chemotherapy_injectable" and item.dosage_form == "oral_solid":
+            category = "other"  # a capecitabine tablet is chemotherapy, but not injectable
         all_text = " ".join((item.product_name, indication, item.extra_text))
         if category is None and re.search(r"\bvaccines?\b", all_text, re.IGNORECASE):
             category = "vaccine"

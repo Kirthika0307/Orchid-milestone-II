@@ -381,3 +381,612 @@ ingredients:
     # GnRH antagonist (hormone therapy); a synthetic peptide.
     requires_indication_match: false
     reviewed: false
+
+  # Cytotoxic chemotherapy (Dec 2026): the drugs named in CDSCO's yearly new-drug
+  # lists, plus common ones not yet seen there. Category chemotherapy_injectable; the
+  # tagger files a tablet or capsule record under "other" instead (it is not an
+  # injectable). requires_indication_match is true where the drug has common
+  # non-cancer uses, so only a record whose indication names a cancer is oncology.
+  - inn: aclarubicin  # anthracycline
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: altretamine  # oral alkylating agent
+    synonyms: ["hexamethylmelamine"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [ovarian]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: amsacrine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: arsenic trioxide  # acute promyelocytic leukaemia
+    synonyms: []
+    brands: ["Trisenox"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: azacitidine  # hypomethylating agent
+    synonyms: ["5-azacytidine"]
+    brands: ["Vidaza"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [haematological]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: bendamustine
+    synonyms: []
+    brands: ["Treanda", "Levact"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lymphoma, leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: bleomycin
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lymphoma, head_and_neck]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: busulfan
+    synonyms: ["busulphan"]
+    brands: ["Myleran", "Busulfex"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: cabazitaxel
+    synonyms: []
+    brands: ["Jevtana"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [prostate]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: capecitabine  # oral fluoropyrimidine
+    synonyms: []
+    brands: ["Xeloda"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [colorectal, breast, gastric]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: carboplatin
+    synonyms: []
+    brands: ["Paraplatin"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [ovarian, lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: carmustine  # also as an implantable wafer
+    synonyms: ["bcnu"]
+    brands: ["Gliadel"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: chlorambucil  # oral
+    synonyms: []
+    brands: ["Leukeran"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia, lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: cisplatin
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: cladribine  # also an oral multiple sclerosis medicine
+    synonyms: []
+    brands: ["Leustatin"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: clofarabine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: cyclophosphamide  # also used for lupus and nephrotic syndrome
+    synonyms: []
+    brands: ["Endoxan"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: cytarabine
+    synonyms: ["cytosine arabinoside", "ara-c"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: dacarbazine
+    synonyms: ["dtic"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [melanoma_skin, lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: daunorubicin
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: decitabine  # hypomethylating agent
+    synonyms: []
+    brands: ["Dacogen"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [haematological]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: docetaxel
+    synonyms: []
+    brands: ["Taxotere"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [breast, lung, prostate]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: doxifluridine  # oral fluoropyrimidine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: doxorubicin
+    synonyms: ["liposomal doxorubicin", "pegylated liposomal doxorubicin"]
+    brands: ["Adriamycin", "Caelyx", "Doxil", "Lipodox"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: epirubicin
+    synonyms: []
+    brands: ["Pharmorubicin"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [breast]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: eribulin
+    synonyms: []
+    brands: ["Halaven"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [breast]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: estramustine  # oral
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [prostate]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: etoposide
+    synonyms: ["vp-16"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: fludarabine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia, lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: fluorouracil  # also a cream for skin conditions
+    synonyms: ["5-fluorouracil", "5-fu"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: fotemustine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [melanoma_skin]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: gemcitabine
+    synonyms: []
+    brands: ["Gemzar"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lung, breast, ovarian, bladder]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: gimeracil  # part of the S-1 combination with tegafur
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [gastric]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: hydroxycarbamide  # also used for sickle cell disease
+    synonyms: ["hydroxyurea"]
+    brands: ["Hydrea"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: idarubicin
+    synonyms: []
+    brands: ["Zavedos"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: ifosfamide
+    synonyms: []
+    brands: ["Holoxan"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: irinotecan
+    synonyms: []
+    brands: ["Campto", "Camptosar"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [colorectal]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: ixabepilone
+    synonyms: []
+    brands: ["Ixempra"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [breast]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: lomustine  # oral
+    synonyms: ["ccnu"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: melphalan
+    synonyms: ["sarcolysin"]
+    brands: ["Alkeran"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [multiple_myeloma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: mercaptopurine  # also used for inflammatory bowel disease
+    synonyms: ["6-mercaptopurine"]
+    brands: ["Purinethol"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: methotrexate  # also used for rheumatoid arthritis and psoriasis
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: mitomycin
+    synonyms: ["mitomycin c"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: mitoxantrone  # also used for multiple sclerosis
+    synonyms: ["mitozantrone"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: nelarabine
+    synonyms: []
+    brands: ["Arranon"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia, lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: nimustine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: oteracil  # part of the S-1 combination with tegafur
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [gastric]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: oxaliplatin
+    synonyms: []
+    brands: ["Eloxatin"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [colorectal]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: paclitaxel
+    synonyms: ["nanoparticle paclitaxel", "paclitaxel protein-bound particles"]
+    brands: ["Taxol", "Abraxane"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [breast, ovarian, lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: pemetrexed
+    synonyms: []
+    brands: ["Alimta"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: pirarubicin  # anthracycline
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: pixantrone
+    synonyms: []
+    brands: ["Pixuvri"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: prednimustine  # oral
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: procarbazine  # oral
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: tegafur  # oral fluoropyrimidine
+    synonyms: ["1-(2-tetrahydrofuryl)-5-fluorouracil", "ftorafur"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: temozolomide  # brain tumours
+    synonyms: ["temozolamide"]
+    brands: ["Temodal", "Temodar"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: thioguanine  # oral
+    synonyms: ["tioguanine", "6-thioguanine"]
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: thiotepa
+    synonyms: []
+    brands: ["Tepadina"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: tipiracil  # with trifluridine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [colorectal]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: topotecan
+    synonyms: []
+    brands: ["Hycamtin"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [ovarian, lung]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: trabectedin  # soft-tissue sarcoma
+    synonyms: []
+    brands: ["Yondelis"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [other_solid, ovarian]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: trifluridine  # also an eye drop for herpes keratitis
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [colorectal]
+    originator_firm: null
+    requires_indication_match: true
+    reviewed: false
+  - inn: trofosfamide  # oral
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: vinblastine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: vincristine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [leukaemia, lymphoma]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: vindesine
+    synonyms: []
+    brands: []
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: []
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false
+  - inn: vinorelbine
+    synonyms: []
+    brands: ["Navelbine"]
+    category: chemotherapy_injectable
+    oncology_role: treatment
+    cancer_types: [lung, breast]
+    originator_firm: null
+    requires_indication_match: false
+    reviewed: false

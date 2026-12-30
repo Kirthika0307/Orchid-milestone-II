@@ -198,3 +198,39 @@ def test_prevention_means_preventing_the_cancer_itself(tagger: OncologyTagger) -
         "indicated in the prophylaxis and treatment of meningeal leukemia.",
     )
     assert result.oncology_role == "treatment"
+
+
+def test_chemotherapy_category_follows_the_dosage_form(tagger: OncologyTagger) -> None:
+    from ingestion.tagging.rules import TagInput
+
+    def category(name: str, form: str | None) -> str | None:
+        item = TagInput(
+            product_name=name,
+            indication="Metastatic colorectal cancer",
+            inns=("capecitabine",),
+            dosage_form=form,
+        )
+        return tagger.tag(item).product_category
+
+    assert category("Capecitabine Injection", "solution_for_injection") == "chemotherapy_injectable"
+    assert category("Capecitabine Tablets 500 mg", "oral_solid") == "other"
+
+
+def test_dual_use_chemotherapy_needs_a_cancer_indication(tagger: OncologyTagger) -> None:
+    result = tag(
+        tagger, "Methotrexate Tablets", "Severe active rheumatoid arthritis", ("methotrexate",)
+    )
+    assert not result.is_oncology
+    result = tag(
+        tagger, "Methotrexate Injection", "Acute lymphoblastic leukaemia", ("methotrexate",)
+    )
+    assert result.is_oncology and "leukaemia" in result.cancer_types
+
+
+def test_short_pharmacological_actions_and_same_as_approved(tagger: OncologyTagger) -> None:
+    # Older lists: "Anticancer." / "Cytotoxic." as the only statement of use.
+    assert tag(tagger, "Lomustine Capsule", "Anticancer.", ("lomustine",)).is_oncology
+    assert tag(tagger, "Fluorouracil", "Cytotoxic.", ("fluorouracil",)).is_oncology
+    # "Same as Approved" says nothing: fall back to the dictionary, as for "As per label".
+    result = tag(tagger, "Gemcitabine HCl injection 2gm/vial", "Same as Approved", ("gemcitabine",))
+    assert result.is_oncology
