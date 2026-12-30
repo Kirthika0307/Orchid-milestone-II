@@ -293,3 +293,21 @@ def test_camelot_fills_only_pages_pdfplumber_found_no_table(
 
     unchanged = [table(1, "pdfplumber"), table(2, "pdfplumber")]
     assert _camelot_fallback(doc, unchanged, header_map, page_count=2) == unchanged
+
+
+def test_documents_tsv_gives_local_pdfs_their_cdsco_address(tmp_path: Path) -> None:
+    from ingestion.pipeline import fixture_documents
+
+    folder = tmp_path / "new_drugs_yearly"
+    folder.mkdir()
+    (folder / "a.pdf").write_bytes(b"%PDF-1.4 a")
+    (folder / "b.pdf").write_bytes(b"%PDF-1.4 b")
+    (folder / "documents.tsv").write_text(
+        "# file\turl\ttitle\n"
+        "a.pdf\thttps://cdsco.gov.in/x/List%20A.pdf\tList of new drugs approved in 2025\n",
+        encoding="utf-8",
+    )
+    docs = {d.path.name: d for d in fixture_documents(tmp_path, "new_drugs_yearly")}
+    assert docs["a.pdf"].url == "https://cdsco.gov.in/x/List%20A.pdf"
+    assert docs["a.pdf"].title == "List of new drugs approved in 2025"
+    assert docs["b.pdf"].url.startswith("file:")  # not listed: keeps its local address

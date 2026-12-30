@@ -2,12 +2,33 @@
 # Same format as ct18_rdna.yaml. Column order differs between years, so mapping is
 # always by header text, never by position (EC-P1B-06).
 #
-# TODO(P1.8): check every variant against the yearly PDFs before Phase 1 exits.
+# Checked against the 40 lists on CDSCO's "List of Approved New Drugs" page (Dec 2026).
+# These lists have no firm or permission-number column. Lists before about 2005 name
+# the use in a "Pharmacological action" column; that text is the only statement of use
+# CDSCO gives for them, so it is read as the indication.
 
-serial_number: ["s. no", "s.no", "sl. no", "sr. no"]
-product_name: ["name of the drug", "drug name", "name of drug"]
+serial_number: ["s. no", "s.no", "sl. no", "sr. no", "sr", "s n o"]
+product_name:
+  - "name of the drug"
+  - "drug name"
+  - "name of drug"
+  - "name of new drug"
+  - "name of the new drug"
+  - "product name"
+  - "drug"
 firm_name: ["name of the firm", "firm name", "applicant"]
-indication: ["indication", "indications"]
-dosage_form_and_strength: ["dosage form", "strength", "dosage form & strength"]
-approval_date: ["date of approval", "approval date", "date of issue"]
+indication:
+  - "indication"
+  - "indications"
+  - "pharmacological action"
+  - "pharmacological action/ indication"
+  - "pharmacological classification"
+strength: ["strength"]
+dosage_form_and_strength: ["dosage form", "dosage form & strength"]
+approval_date:
+  - "date of approval"
+  - "approval date"
+  - "date of issue"
+  - "date of approva l"
+  - "approva l date"
 permission_number: ["permission no", "permission number"]

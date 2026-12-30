@@ -258,3 +258,56 @@ def test_camelot_fallback_fails_cleanly_when_not_installed(
     monkeypatch.setitem(__import__("sys").modules, "camelot", None)
     with pytest.raises(CamelotUnavailable):
         extract_pdf(tmp_path / "missing.pdf")
+
+
+# --- yearly new-drug lists ----------------------------------------------------------
+
+
+def test_yearly_header_split_over_three_rows() -> None:
+    # 2017 list: "Date of" above the header row, "issue" below it.
+    yearly = load_header_map(CONFIG, "new_drugs_yearly")
+    rows: list[list[str | None]] = [
+        ["", "", "", "Date of"],
+        ["S.No", "Name of drug", "Indication", ""],
+        ["", "", "", "issue"],
+        ["1", "Drug X", "Breast cancer", "06.01.17"],
+    ]
+    match = detect_header(rows, yearly)
+    assert match is not None and match.end == 3
+    assert {"product_name", "indication", "approval_date"} <= match.mapping.fields
+
+
+def test_record_bands_merge_lines_around_a_centred_serial_number() -> None:
+    from ingestion.extract.pdfplumber_extractor import merge_record_bands
+
+    # Lines at y=0, 30 and 60 bound two records; each record's serial is in its middle.
+    rows: list[list[str | None]] = [
+        ["", "Osimertinib 40 mg", "", ""],
+        ["19", "Film coated Tablets", "Lung cancer", "29.05.2017"],
+        ["", "(Osimertinib Mesylate)", "after EGFR TKI", ""],
+        ["", "Argatroban", "", ""],
+        ["20", "Injection", "Thrombosis", "01.06.2017"],
+    ]
+    merged = merge_record_bands(rows, [1, 10, 20, 31, 40], [0, 30, 60])
+    assert merged is not None
+    new_rows, first = merged
+    assert first == [0, 3]
+    assert new_rows[0] == [
+        "19",
+        "Osimertinib 40 mg Film coated Tablets (Osimertinib Mesylate)",
+        "Lung cancer after EGFR TKI",
+        "29.05.2017",
+    ]
+    assert new_rows[1][1] == "Argatroban Injection"
+
+
+def test_record_bands_never_merge_two_numbered_rows() -> None:
+    from ingestion.extract.pdfplumber_extractor import merge_record_bands
+
+    rows: list[list[str | None]] = [["1", "A"], ["2", "B"], ["", "B wraps"]]
+    assert merge_record_bands(rows, [1, 10, 20], [0, 30]) is None
+    # Only the band with two numbered rows is left alone; the others still merge.
+    rows = [["3", "C"], ["", "C wraps"], ["4", "D"], ["5", "E"]]
+    merged = merge_record_bands(rows, [1, 10, 31, 40], [0, 30, 60])
+    assert merged is not None
+    assert merged[0] == [["3", "C C wraps"], ["4", "D"], ["5", "E"]]

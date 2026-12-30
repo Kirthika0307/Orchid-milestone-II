@@ -85,19 +85,42 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _published_names(folder: Path) -> dict[str, tuple[str, str]]:
+    """file name -> (CDSCO url, title), from an optional documents.tsv beside the PDFs.
+
+    Without it a local PDF keeps a file:// URL, which is no use as a source link on the
+    site, so PDFs downloaded from CDSCO should always be listed there.
+    """
+    path = folder / "documents.tsv"
+    if not path.is_file():
+        return {}
+    names: dict[str, tuple[str, str]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, url, title = (line.split("\t") + ["", ""])[:3]
+        if url.startswith("https://"):
+            names[name.strip()] = (url.strip(), title.strip())
+    return names
+
+
 def fixture_documents(fixtures_dir: Path, source_id: str) -> list[DocumentInput]:
     folder = fixtures_dir / source_id
-    return [
-        DocumentInput(
-            source_id=source_id,
-            url=path.resolve().as_uri(),
-            title=path.stem,
-            path=path,
-            sha256=_sha256(path),
-            byte_size=path.stat().st_size,
+    published = _published_names(folder)
+    documents = []
+    for path in sorted(folder.glob("*.pdf")):
+        url, title = published.get(path.name, (path.resolve().as_uri(), ""))
+        documents.append(
+            DocumentInput(
+                source_id=source_id,
+                url=url,
+                title=title or path.stem,
+                path=path,
+                sha256=_sha256(path),
+                byte_size=path.stat().st_size,
+            )
         )
-        for path in sorted(folder.glob("*.pdf"))
-    ]
+    return documents
 
 
 # Camelot only fills pages where pdfplumber found no table at all. It never replaces a
@@ -134,7 +157,7 @@ def process_document(
     doc: DocumentInput, source: SourceConfig, header_map: HeaderMap, ctx: NormaliseContext
 ) -> DocumentOutput:
     out = DocumentOutput(doc)
-    extraction = extract_pdf(doc.path, header_map)
+    extraction = extract_pdf(doc.path, header_map, record_bands=source.record_bands)
     if extraction.pages_without_text:
         from tempfile import TemporaryDirectory
 
@@ -143,7 +166,9 @@ def process_document(
         with TemporaryDirectory(prefix="cdsco-ocr-") as tmp:
             ocr_result = ocr_pdf(doc.path, Path(tmp) / "ocr.pdf")
             if ocr_result.used_ocr:
-                extraction = extract_pdf(ocr_result.path, header_map)
+                extraction = extract_pdf(
+                    ocr_result.path, header_map, record_bands=source.record_bands
+                )
                 for table in extraction.tables:
                     table.method = "ocr"
                     table.quality = min(table.quality, 0.79)

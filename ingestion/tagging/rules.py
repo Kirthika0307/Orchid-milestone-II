@@ -37,7 +37,16 @@ _BOILERPLATE = re.compile(
     re.IGNORECASE,
 )
 _CLAUSE_END = r"[^.;]*"
-_PREVENTION = re.compile(r"\b(prevention|prophyla\w*|immuni[sz]ation|vaccin\w*)\b", re.I)
+# Prevention of a cancer itself (HPV vaccines, CIN), not of infections or side effects
+# in cancer patients, which the supportive patterns cover. The prevented thing must be
+# named in the same clause, so "prophylaxis and treatment of meningeal leukaemia" in
+# an otherwise treatment indication still reads as prevention only of that clause.
+_PREVENTION = re.compile(
+    r"\b(vaccin\w*|immuni[sz]ation)\b"
+    r"|\b(prevent\w*|prophyla\w*)\b[^.;]{0,60}?\b(cancers?|carcinomas?|neoplasias?|"
+    r"precancerous|pre-cancerous|CIN\d?|lesions?)\b",
+    re.I,
+)
 _BIOSIMILAR = re.compile(r"\b(biosimilar|similar biologics?|SBP)\b", re.IGNORECASE)
 _INTRAVESICAL = re.compile(r"\bintravesical\b", re.IGNORECASE)
 _CANCER_THERAPY = re.compile(

@@ -25,6 +25,9 @@ class SourceConfig(BaseModel):
     expects_approval_date: bool = True
     # Origin when the table has no origin column (task P1.14).
     default_origin: Literal["imported", "domestic", "unknown"] = "unknown"
+    # Merge the text rows between a table's record rules into one row before stitching
+    # (ingestion/extract/pdfplumber_extractor.py). Only for sources checked to need it.
+    record_bands: bool = False
 
 
 def load_sources(config_dir: Path) -> list[SourceConfig]:

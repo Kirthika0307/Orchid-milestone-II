@@ -71,6 +71,10 @@ def register_document(
 ) -> RegisteredDocument:
     existing = session.scalar(select(SourceDocument).where(SourceDocument.sha256 == sha256))
     if existing is not None:
+        if (existing.url or "").startswith("file:") and not url.startswith("file:"):
+            # Loaded earlier from a local copy: give it the address CDSCO publishes it at.
+            existing.url, existing.title = url, title
+            session.flush()
         return RegisteredDocument(
             existing.id,
             is_new=False,

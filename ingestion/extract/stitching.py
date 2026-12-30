@@ -142,7 +142,7 @@ def stitch(tables: Sequence[PageTable], header_map: HeaderMap) -> StitchResult:
                             inherited.append(name)
                 current = LogicalRow(
                     page_number=table.page_number,
-                    row_index=index,
+                    row_index=table.source_rows[index] if table.source_rows else index,
                     values=values,
                     raw_cells=raw,
                     section=section,

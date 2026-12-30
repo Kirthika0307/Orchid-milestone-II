@@ -47,9 +47,15 @@ supportive:
   - '\bchemotherapy[- ]induced\b'
   - '\bfebrile neutropenia\b'
   - '\breceiving (myelosuppressive|chemotherapy|anti-?cancer)'
-  - '\bnausea and vomiting\b'
+  - '\bnausea (and|&) vomit'                 # also CDSCO's "vomitting"
   - '\btumou?r lysis\b'
   - '\banae?mia (due to|associated with|in patients with)\b'
+  # Preventing infections or side effects in cancer patients is supportive care, not
+  # cancer prevention (seen in the 1990-2010 new-drug lists: fluconazole, mesna).
+  - '\b(prevent\w*|prophyla\w*) of (\w+[- ]){0,5}(infections?|side[- ]effects|toxicity)\b'
+  - '\b(fungal|bacterial|opportunistic) infections? in (patients with )?(malignan|cancer|neutropeni)'
+  - '\burotoxic\b'
+  - '\bhypercalca?emia\b'
 
 tumour_agnostic:
   - '\bMSI-H\b'

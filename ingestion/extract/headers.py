@@ -155,6 +155,10 @@ def detect_header(
             candidates.append(
                 HeaderMatch(i + 2, map_columns(_join_rows(rows[i], rows[i + 1]), header_map))
             )
+        if i + 2 < len(rows):
+            # "Date of" / "" / "issue": one header cell spread over three rows.
+            three = _join_rows(_join_rows(rows[i], rows[i + 1]), rows[i + 2])
+            candidates.append(HeaderMatch(i + 3, map_columns(three, header_map)))
         for candidate in candidates:
             if not candidate.mapping.usable:
                 continue

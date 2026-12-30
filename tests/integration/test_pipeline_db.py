@@ -183,3 +183,17 @@ def test_second_run_is_refused_while_locked(engine: Engine, tmp_path: Path) -> N
                 _run(tmp_path)
         finally:
             store.release_lock(holder)
+
+
+def test_a_local_document_gets_its_cdsco_address_on_the_next_run(
+    engine: Engine, tmp_path: Path
+) -> None:
+    _run(tmp_path)  # no documents.tsv: the document is stored with a file:// URL
+    url = "https://cdsco.gov.in/opencms/resources/x/CT-18%20Approvals.pdf"
+    folder = next((tmp_path / "fixtures").iterdir())
+    pdf = next(folder.glob("*.pdf"))
+    (folder / "documents.tsv").write_text(f"{pdf.name}\t{url}\tCT-18 Approvals\n", encoding="utf-8")
+    _run(tmp_path, reprocess=True)
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT url, title FROM source_documents")).all()
+    assert rows == [(url, "CT-18 Approvals")]

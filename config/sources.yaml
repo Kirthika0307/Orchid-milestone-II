@@ -14,6 +14,7 @@
 #   expects_permission_number / expects_approval_date
 #                    Rows missing these go to the review queue (task P1.15).
 #   default_origin   imported | domestic | unknown, used when the table has no origin column.
+#   record_bands     Merge each ruled record's text rows into one row (see the extractor).
 #
 # URLs must be kept exactly as CDSCO publishes them, including encoded spaces (EC-P1A-07).
 
@@ -28,9 +29,12 @@ sources:
     refresh: monthly
     phase: P1
     enabled: true
-    expects_permission_number: false  # TODO(P1.8): check against the yearly PDFs
+    expects_permission_number: false  # checked: the yearly lists have no such column
     expects_approval_date: true
     default_origin: unknown
+    # The 2015-2017 lists centre each serial number in its record and rule thick lines
+    # only between records; their rows must be merged by record (checked Dec 2026).
+    record_bands: true
 
   - source_id: ct18_rdna
     description: New drugs of r-DNA origin approved for import and marketing (Form CT-18)

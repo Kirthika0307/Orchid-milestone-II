@@ -173,3 +173,28 @@ def test_non_oncology_ingredient_is_recognised_but_not_oncology(tagger: Oncology
 def test_degarelix_is_in_the_oncology_dictionary(tagger: OncologyTagger) -> None:
     result = tag(tagger, "Degarelix for Injection", "As per approved label", ("degarelix",))
     assert result.is_oncology and result.cancer_types == ["prostate"]
+
+
+def test_prevention_means_preventing_the_cancer_itself(tagger: OncologyTagger) -> None:
+    # Infection prophylaxis in cancer patients is supportive care.
+    result = tag(
+        tagger,
+        "Fluconazole Capsule",
+        "For systemic candidiasis, prevention of fungal infections in patients with malignancy.",
+    )
+    assert result.is_oncology and result.oncology_role == "supportive"
+    result = tag(
+        tagger,
+        "Mesna Injection",
+        "Urotoxic agent- for prevention of urotoxic side effects associated with the "
+        "treatment of malignant tumours by oxazaphosphorines.",
+    )
+    assert result.oncology_role == "supportive"
+    # A treatment that also mentions prophylaxis of a cancer complication stays treatment.
+    result = tag(
+        tagger,
+        "Cytarabine Injection",
+        "Remission induction in acute non-lymphocytic leukemia. Intrathecal cytarabine is "
+        "indicated in the prophylaxis and treatment of meningeal leukemia.",
+    )
+    assert result.oncology_role == "treatment"
